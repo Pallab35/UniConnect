@@ -101,3 +101,4 @@ button.outline{border-color:var(--brand);color:var(--brand)}
 .google:disabled{opacity:.6;cursor:not-allowed}
 .swap{text-align:center;margin:18px 0 0!important}
 @media(max-width:860px){.authpage{grid-template-columns:1fr}.hero{padding:28px 24px}.hero h1{font-size:36px;margin-top:20px}.feats{display:none}}
+.logobtn{border:0;padding:0;border-radius:0;background:none;cursor:pointer}

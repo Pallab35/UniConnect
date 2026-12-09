@@ -2,10 +2,10 @@ require('dotenv').config();
 const express = require('express'), cors = require('cors'), mongoose = require('mongoose');
 const bcrypt = require('bcryptjs'), jwt = require('jsonwebtoken');
 const { User, Post, Comment, Notification } = require('./models');
-const app = express(); app.use(cors()); app.use(express.json());
+const app = express(); app.use(cors()); app.use(express.json({ limit: '4mb' }));
 const wrap = (f) => (req, res) => f(req, res).catch((e) => res.status(e.code === 11000 ? 409 : 500).json({ error: e.code === 11000 ? 'Username or email already taken' : e.message }));
 const token = (u) => jwt.sign({ id: u._id }, process.env.JWT_SECRET, { expiresIn: '7d' });
-const clean = (u) => { const o = u.toObject(); delete o.password; return o; };
+const clean = (u) => { const o = u.toObject(); delete o.password; delete o.avatar; delete o.cover; return o; };
 
 const auth = async (req, res, next) => {
   try {
@@ -15,6 +15,18 @@ const auth = async (req, res, next) => {
 };
 const role = (...r) => (req, res, next) => (r.includes(req.user.role) ? next() : res.status(403).json({ error: 'Not allowed' }));
 const notify = (user, from, type, post) => String(user) !== String(from) && Notification.create({ user, from, type, post });
+
+const pic = (s) => {
+  const m = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(s || '');
+  if (!m) return null; const buf = Buffer.from(m[2], 'base64');
+  return buf.length > 1.5 * 1024 * 1024 ? null : { buf, type: m[1] };
+};
+const PHOTO_ERR = 'Photo must be a JPEG, PNG or WebP under 1.5 MB';
+const sendPic = (Model, f, t) => wrap(async (req, res) => {
+  const d = await Model.findById(req.params.id).select(`+${f} ${t}`);
+  if (!d || !d[f] || !d[f].length) return res.sendStatus(404);
+  res.set({ 'Content-Type': d[t], 'Cache-Control': 'public, max-age=86400' }).send(d[f]);
+});
 
 // Auth
 app.post('/api/auth/register', wrap(async (req, res) => {
@@ -38,19 +50,27 @@ app.get('/api/search/users', auth, wrap(async (req, res) => {
   const rx = new RegExp(q, 'i');
   res.json(await User.find({ $or: [{ name: rx }, { username: rx }] }).select('name username department').limit(10));
 }));
-
-
+app.get('/api/posts/:id/image', sendPic(Post, 'image', 'imageType'));
+app.get('/api/users/:id/avatar', sendPic(User, 'avatar', 'avatarType'));
+app.get('/api/users/:id/cover', sendPic(User, 'cover', 'coverType'));
 app.get('/api/users/:username', auth, wrap(async (req, res) => {
   const u = await User.findOne({ username: req.params.username.toLowerCase() }).select('-password -email');
   if (!u) return res.status(404).json({ error: 'User not found' });
   res.json({ user: u, posts: await Post.find({ author: u._id }).sort('-createdAt').populate('author', 'name username') });
 }));
 app.patch('/api/me', auth, wrap(async (req, res) => {
-  const b = req.body, arr = (a) => (Array.isArray(a) ? a.map((s) => String(s).trim()).filter(Boolean).slice(0, 12) : undefined);
+  const b = req.body, arr = (a) => (Array.isArray(a) ? a.map((x) => String(x).trim()).filter(Boolean).slice(0, 12) : undefined);
   for (const k of ['name', 'bio', 'department', 'location', 'education']) if (typeof b[k] === 'string' && (k !== 'name' || b[k].trim())) req.user[k] = b[k].trim();
   if (arr(b.skills)) req.user.skills = arr(b.skills);
   if (arr(b.interests)) req.user.interests = arr(b.interests);
   if (typeof b.openToCollab === 'boolean') req.user.openToCollab = b.openToCollab;
+  for (const [k, flag] of [['avatar', 'hasAvatar'], ['cover', 'hasCover']]) {
+    if (b[k] === null) { req.user[k] = undefined; req.user[k + 'Type'] = ''; req.user[flag] = false; req.user[k + 'V'] = (req.user[k + 'V'] || 0) + 1; }
+    else if (typeof b[k] === 'string') {
+      const p = pic(b[k]); if (!p) return res.status(400).json({ error: PHOTO_ERR });
+      req.user[k] = p.buf; req.user[k + 'Type'] = p.type; req.user[flag] = true; req.user[k + 'V'] = (req.user[k + 'V'] || 0) + 1;
+    }
+  }
   await req.user.save(); res.json(clean(req.user));
 }));
 app.post('/api/users/:id/follow', auth, wrap(async (req, res) => {
@@ -63,15 +83,18 @@ app.post('/api/users/:id/follow', auth, wrap(async (req, res) => {
 }));
 
 // Posts
-const pop = (q) => q.populate('author', 'name username');
+const pop = (q) => q.populate('author', 'name username hasAvatar avatarV');
 app.get('/api/posts/feed', auth, wrap(async (req, res) => {
   const ids = [...req.user.following, req.user._id];
   const mine = await pop(Post.find({ author: { $in: ids }, flagged: false }).sort('-createdAt').limit(50));
   res.json(mine.length > 3 ? mine : await pop(Post.find({ flagged: false }).sort('-createdAt').limit(50)));
 }));
 app.post('/api/posts', auth, wrap(async (req, res) => {
-  if (!req.body.text?.trim()) return res.status(400).json({ error: 'Post cannot be empty' });
-  res.json(await pop(Post.findById((await Post.create({ author: req.user._id, text: req.body.text.trim() }))._id)));
+  const text = (req.body.text || '').trim(), img = req.body.image ? pic(req.body.image) : null;
+  if (req.body.image && !img) return res.status(400).json({ error: PHOTO_ERR });
+  if (!text && !img) return res.status(400).json({ error: 'Write something or add a photo' });
+  const p = await Post.create({ author: req.user._id, text, ...(img && { image: img.buf, imageType: img.type, hasImage: true }) });
+  res.json(await pop(Post.findById(p._id)));
 }));
 app.delete('/api/posts/:id', auth, wrap(async (req, res) => {
   const p = await Post.findById(req.params.id); if (!p) return res.sendStatus(404);

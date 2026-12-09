@@ -6,6 +6,20 @@ const api = async (path, method = 'GET', body) => {
 };
 const ago = (d) => { const m = Math.floor((Date.now() - new Date(d)) / 60000); return m < 1 ? 'now' : m < 60 ? m + 'm' : m < 1440 ? Math.floor(m / 60) + 'h' : Math.floor(m / 1440) + 'd'; };
 
+const shrink = (file, w, h, crop) => new Promise((ok, no) => {
+  const img = new Image(), url = URL.createObjectURL(file);
+  img.onload = () => {
+    let sw = img.width, sh = img.height, sx = 0, sy = 0, tw, th;
+    if (crop) { tw = w; th = h; const r = Math.max(w / sw, h / sh), cw = w / r, ch = h / r; sx = (sw - cw) / 2; sy = (sh - ch) / 2; sw = cw; sh = ch; }
+    else { const r = Math.min(1, w / sw, h / sh); tw = Math.round(sw * r); th = Math.round(sh * r); }
+    const c = document.createElement('canvas'); c.width = tw; c.height = th;
+    const g = c.getContext('2d'); g.fillStyle = '#ffffff'; g.fillRect(0, 0, tw, th); g.drawImage(img, sx, sy, sw, sh, 0, 0, tw, th);
+    URL.revokeObjectURL(url); ok(c.toDataURL('image/jpeg', 0.8));
+  };
+  img.onerror = () => no(new Error('Could not read that image'));
+  img.src = url;
+});
+
 const Ic = ({ d, fill = 'none', size = 22, children }) => (
   <svg viewBox="0 0 24 24" width={size} height={size} fill={fill} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{d ? <path d={d} /> : children}</svg>
 );
@@ -17,11 +31,13 @@ const P = {
   chat: 'M21 12a8 8 0 0 1-11.6 7.1L3 21l1.9-5.4A8 8 0 1 1 21 12z',
 };
 
-const Avatar = ({ size = 44 }) => (
-  <span className="avatar" style={{ width: size, height: size }}>
-    <Ic size={size * 0.52} fill="currentColor"><circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0 1 16 0z" /></Ic>
-  </span>
-);
+const Avatar = ({ size = 44, user }) => user && user.hasAvatar
+  ? <img className="avatar avimg" alt="" src={`/api/users/${user._id}/avatar?v=${user.avatarV || 0}`} style={{ width: size, height: size }} />
+  : (
+    <span className="avatar" style={{ width: size, height: size }}>
+      <Ic size={size * 0.52} fill="currentColor"><circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0 1 16 0z" /></Ic>
+    </span>
+  );
 
 function Logo() {
   return (
@@ -120,10 +136,11 @@ function Post({ p, me, open, onDelete }) {
   return (
     <article className="card post">
       <div className="head">
-        <Avatar />
+        <Avatar user={p.author} />
         <div><button className="who" onClick={() => open(p.author.username)}>{p.author.name}</button><div className="mute">@{p.author.username} · {ago(p.createdAt)}</div></div>
       </div>
-      <p>{p.text}</p>
+      {p.text && <p>{p.text}</p>}
+      {p.hasImage && <img className="pimg" alt="Post photo" src={`/api/posts/${p._id}/image`} />}
       <div className="actions">
         <button className={'act' + (liked ? ' liked' : '')} onClick={react} aria-label="Like"><Ic d={P.heart} fill={liked ? 'currentColor' : 'none'} /> {likes}</button>
         <button className="act" onClick={toggle} aria-label="Comments"><Ic d={P.chat} /> Comments</button>
@@ -141,14 +158,23 @@ function Post({ p, me, open, onDelete }) {
 }
 
 function Feed({ me, open }) {
-  const [posts, setPosts] = useState([]), [txt, setTxt] = useState('');
+  const [posts, setPosts] = useState([]), [txt, setTxt] = useState(''), [img, setImg] = useState(null), [err, setErr] = useState('');
   useEffect(() => { api('/posts/feed').then(setPosts); }, []);
-  const share = async () => { if (!txt.trim()) return; const p = await api('/posts', 'POST', { text: txt }); setPosts([p, ...posts]); setTxt(''); };
+  const pick = async (e) => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { setImg(await shrink(f, 1000, 1000, false)); setErr(''); } catch (x) { setErr(x.message); } };
+  const share = async () => {
+    if (!txt.trim() && !img) return;
+    try { const p = await api('/posts', 'POST', { text: txt, image: img }); setPosts([p, ...posts]); setTxt(''); setImg(null); setErr(''); } catch (x) { setErr(x.message); }
+  };
   return <>
-    <div className="card composer">
-      <Avatar />
-      <input maxLength={1000} placeholder="What's on your mind?" value={txt} onChange={(e) => setTxt(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && share()} />
-      {txt.trim() && <button className="primary" onClick={share}>Post</button>}
+    <div className="card composer col">
+      <div className="crow">
+        <Avatar user={me} />
+        <input maxLength={1000} placeholder="What's on your mind?" value={txt} onChange={(e) => setTxt(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && share()} />
+        <label className="iconbtn" title="Add photo"><Ic size={22}><path d="M4 8h3l2-3h6l2 3h3v11H4z" /><circle cx="12" cy="13" r="3.5" /></Ic><input className="sr" type="file" accept="image/*" aria-label="Add photo" onChange={pick} /></label>
+        {(txt.trim() || img) && <button className="primary" onClick={share}>Post</button>}
+      </div>
+      {img && <div className="thumb"><img src={img} alt="Selected photo" /><button className="link" onClick={() => setImg(null)}>Remove photo</button></div>}
+      {err && <p className="err">{err}</p>}
     </div>
     {posts.length === 0 && <p className="mute">Nothing here yet. Share the first post or follow someone.</p>}
     {posts.map((p) => <Post key={p._id} p={p} me={me} open={open} onDelete={(id) => setPosts(posts.filter((x) => x._id !== id))} />)}
@@ -177,7 +203,7 @@ function About({ u }) {
 }
 
 function Profile({ username, me, setMe, open, onUser }) {
-  const [d, setD] = useState(null), [edit, setEdit] = useState(false), [f, setF] = useState({});
+  const [d, setD] = useState(null), [edit, setEdit] = useState(false), [f, setF] = useState({}), [perr, setPerr] = useState('');
   const load = useCallback(() => api('/users/' + username).then((x) => { setD(x); onUser(x.user); }), [username, onUser]);
   useEffect(() => { load(); return () => onUser(null); }, [load, onUser]);
   if (!d) return null;
@@ -185,12 +211,13 @@ function Profile({ username, me, setMe, open, onUser }) {
   const follow = async () => { const r = await api(`/users/${u._id}/follow`, 'POST'); setMe({ ...me, following: r.following ? [...me.following, u._id] : me.following.filter((i) => i !== u._id) }); load(); };
   const startEdit = () => { setF({ name: u.name, department: u.department || '', bio: u.bio || '', location: u.location || '', education: u.education || '', skills: (u.skills || []).join(', '), interests: (u.interests || []).join(', '), openToCollab: !!u.openToCollab }); setEdit(true); };
   const set = (k) => (e) => setF({ ...f, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value });
-  const save = async () => { setMe(await api('/me', 'PATCH', { ...f, skills: list(f.skills), interests: list(f.interests) })); setEdit(false); load(); };
+  const pickPhoto = (k, w, h) => async (e) => { const file = e.target.files[0]; e.target.value = ''; if (!file) return; try { setF({ ...f, [k]: await shrink(file, w, h, true) }); setPerr(''); } catch (x) { setPerr(x.message); } };
+  const save = async () => { try { setMe(await api('/me', 'PATCH', { ...f, skills: list(f.skills), interests: list(f.interests) })); setEdit(false); setPerr(''); load(); } catch (x) { setPerr(x.message); } };
   return <>
     <div className="card pcard">
-      <div className="cover" />
+      <div className="cover" style={u.hasCover ? { backgroundImage: `url(/api/users/${u._id}/cover?v=${u.coverV || 0})`, backgroundSize: 'cover', backgroundPosition: 'center' } : undefined} />
       <div className="pbody">
-        <span className="ring"><Avatar size={112} /></span>
+        <span className="ring"><Avatar size={112} user={u} /></span>
         <div className="ptop">
           <div><h2>{u.name}</h2><div className="mute">@{u.username}{u.department && ' · ' + u.department}</div></div>
           {self ? <button className="outline" onClick={startEdit}>Edit profile</button> : <button className={following ? 'on' : 'primary'} onClick={follow}>{following ? 'Following' : 'Follow'}</button>}
@@ -203,6 +230,13 @@ function Profile({ username, me, setMe, open, onUser }) {
       </div>
     </div>
     {edit && <div className="card eform">
+      <label>Profile photo<input type="file" accept="image/*" onChange={pickPhoto('avatar', 256, 256)} /></label>
+      {f.avatar && <img className="avatar avimg" alt="New profile photo" src={f.avatar} style={{ width: 64, height: 64, marginBottom: 12 }} />}
+      {u.hasAvatar && f.avatar !== null && <button type="button" className="link" onClick={() => setF({ ...f, avatar: null })}>Remove profile photo</button>}
+      <label>Cover photo<input type="file" accept="image/*" onChange={pickPhoto('cover', 1200, 400)} /></label>
+      {f.cover && <img className="coverprev" alt="New cover photo" src={f.cover} />}
+      {u.hasCover && f.cover !== null && <button type="button" className="link" onClick={() => setF({ ...f, cover: null })}>Remove cover photo</button>}
+      {perr && <p className="err">{perr}</p>}
       <label>Name<input value={f.name} onChange={set('name')} /></label>
       <label>Department<input placeholder="Computer Science & Engineering" value={f.department} onChange={set('department')} /></label>
       <label>Bio<textarea rows={2} value={f.bio} onChange={set('bio')} /></label>
@@ -250,7 +284,8 @@ export default function App() {
       <button className="logobtn" aria-label="Go to feed" onClick={() => { setView({ t: 'feed' }); setMenu(false); }}><Logo /></button>
       <nav className="tabs">{tab('feed', 'Home', P.home)}{tab('notes', 'Alerts', P.bell)}{me.role !== 'student' && tab('mod', 'Moderate', P.shield)}</nav>
       <div className="menu">
-        <button className="tbtn" aria-label="Switch theme" title={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'} onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}><Ic size={22}>{theme === 'dark' ? <><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></> : <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" />}</Ic></button><button className="avbtn" aria-label="Account menu" onClick={() => setMenu(!menu)}><Avatar size={40} /></button>
+        <button className="tbtn" aria-label="Switch theme" title={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'} onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}><Ic size={22}>{theme === 'dark' ? <><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></> : <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" />}</Ic></button>
+        <button className="avbtn" aria-label="Account menu" onClick={() => setMenu(!menu)}><Avatar size={40} user={me} /></button>
         {menu && <div className="drop card">
           <button className="link" onClick={() => open(me.username)}>View profile</button>
           <button className="link danger" onClick={() => { delete localStorage.token; setMe(null); }}>Log out</button>

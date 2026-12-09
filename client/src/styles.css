@@ -102,3 +102,13 @@ button.outline{border-color:var(--brand);color:var(--brand)}
 .swap{text-align:center;margin:18px 0 0!important}
 @media(max-width:860px){.authpage{grid-template-columns:1fr}.hero{padding:28px 24px}.hero h1{font-size:36px;margin-top:20px}.feats{display:none}}
 .logobtn{border:0;padding:0;border-radius:0;background:none;cursor:pointer}
+img.avimg{object-fit:cover;background:var(--chip)}
+.pimg{display:block;width:100%;max-height:520px;object-fit:cover;border-radius:16px;margin:4px 0 12px}
+.composer.col{flex-direction:column;align-items:stretch}
+.crow{display:flex;align-items:center;gap:12px}
+.iconbtn{position:relative;display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:50%;color:var(--mute);cursor:pointer;flex:none}
+.iconbtn:hover,.iconbtn:focus-within{background:var(--soft);color:var(--brand)}
+.sr{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}
+.thumb{display:flex;flex-direction:column;align-items:flex-start;gap:6px}
+.thumb img{max-width:100%;max-height:260px;border-radius:14px}
+.coverprev{width:100%;max-height:120px;object-fit:cover;border-radius:12px;margin-bottom:12px}

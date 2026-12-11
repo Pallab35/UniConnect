@@ -1,7 +1,7 @@
 require('dotenv').config();
 const express = require('express'), cors = require('cors'), mongoose = require('mongoose');
 const bcrypt = require('bcryptjs'), jwt = require('jsonwebtoken');
-const { User, Post, Comment, Notification } = require('./models');
+const { User, Post, Comment, Notification, Event, Team } = require('./models');
 const app = express(); app.use(cors()); app.use(express.json({ limit: '4mb' }));
 const wrap = (f) => (req, res) => f(req, res).catch((e) => res.status(e.code === 11000 ? 409 : 500).json({ error: e.code === 11000 ? 'Username or email already taken' : e.message }));
 const token = (u) => jwt.sign({ id: u._id }, process.env.JWT_SECRET, { expiresIn: '7d' });
@@ -21,6 +21,8 @@ const pic = (s) => {
   if (!m) return null; const buf = Buffer.from(m[2], 'base64');
   return buf.length > 1.5 * 1024 * 1024 ? null : { buf, type: m[1] };
 };
+const rxEsc = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const PUB = 'name username hasAvatar avatarV';
 const PHOTO_ERR = 'Photo must be a JPEG, PNG or WebP under 1.5 MB';
 const sendPic = (Model, f, t) => wrap(async (req, res) => {
   const d = await Model.findById(req.params.id).select(`+${f} ${t}`);
@@ -115,6 +117,84 @@ app.post('/api/posts/:id/comments', auth, wrap(async (req, res) => {
 }));
 app.post('/api/posts/:id/report', auth, wrap(async (req, res) => {
   await Post.findByIdAndUpdate(req.params.id, { $push: { reports: { by: req.user._id, reason: req.body.reason || '' } } }); res.json({ ok: true });
+}));
+
+// Events and teams
+const evSummary = (e, uid) => {
+  const o = e.toObject(), has = (a) => (a || []).some((i) => String(i) === String(uid));
+  const r = { ...o, goingCount: (o.going || []).length, interestedCount: (o.interested || []).length, me: has(o.going) ? 'going' : has(o.interested) ? 'interested' : null };
+  delete r.going; delete r.interested; delete r.image; return r;
+};
+app.get('/api/events', auth, wrap(async (req, res) => {
+  const q = (req.query.q || '').trim(), past = req.query.when === 'past';
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const f = { date: past ? { $lt: today } : { $gte: today } };
+  if (q) { const rx = new RegExp(rxEsc(q), 'i'); f.$or = [{ title: rx }, { description: rx }, { location: rx }]; }
+  const evs = await Event.find(f).sort(past ? '-date' : 'date').limit(50).populate('createdBy', PUB);
+  const counts = await Team.aggregate([{ $match: { event: { $in: evs.map((e) => e._id) } } }, { $group: { _id: '$event', n: { $sum: 1 } } }]);
+  const tc = Object.fromEntries(counts.map((c) => [String(c._id), c.n]));
+  res.json(evs.map((e) => ({ ...evSummary(e, req.user._id), teamCount: tc[String(e._id)] || 0 })));
+}));
+app.post('/api/events', auth, wrap(async (req, res) => {
+  const b = req.body, title = (b.title || '').trim(), date = new Date(b.date);
+  if (!title || isNaN(date)) return res.status(400).json({ error: 'A title and a valid date are required' });
+  const img = b.image ? pic(b.image) : null;
+  if (b.image && !img) return res.status(400).json({ error: PHOTO_ERR });
+  const e = await Event.create({ title, date, description: (b.description || '').trim(), location: (b.location || '').trim(), createdBy: req.user._id, ...(img && { image: img.buf, imageType: img.type, hasImage: true }) });
+  res.json({ ...evSummary(await Event.findById(e._id).populate('createdBy', PUB), req.user._id), teamCount: 0 });
+}));
+app.get('/api/events/:id/image', sendPic(Event, 'image', 'imageType'));
+app.get('/api/events/:id', auth, wrap(async (req, res) => {
+  const e = await Event.findById(req.params.id).populate('createdBy', PUB);
+  if (!e) return res.sendStatus(404);
+  const teams = await Team.find({ event: e._id }).sort('createdAt').populate('members', PUB);
+  res.json({ event: evSummary(e, req.user._id), teams: teams.map((t) => t.toObject()) });
+}));
+app.post('/api/events/:id/rsvp', auth, wrap(async (req, res) => {
+  const e = await Event.findById(req.params.id); if (!e) return res.sendStatus(404);
+  const st = req.body.status, uid = req.user._id;
+  e.going.pull(uid); e.interested.pull(uid);
+  if (st === 'going') e.going.push(uid); else if (st === 'interested') e.interested.push(uid);
+  await e.save();
+  res.json({ goingCount: e.going.length, interestedCount: e.interested.length, me: st === 'going' || st === 'interested' ? st : null });
+}));
+app.delete('/api/events/:id', auth, wrap(async (req, res) => {
+  const e = await Event.findById(req.params.id); if (!e) return res.sendStatus(404);
+  if (String(e.createdBy) !== String(req.user._id) && req.user.role === 'student') return res.status(403).json({ error: 'Not allowed' });
+  await Promise.all([e.deleteOne(), Team.deleteMany({ event: e._id })]); res.json({ ok: true });
+}));
+const teamOut = async (id) => (await Team.findById(id).populate('members', PUB)).toObject();
+app.post('/api/events/:id/teams', auth, wrap(async (req, res) => {
+  const e = await Event.findById(req.params.id); if (!e) return res.sendStatus(404);
+  const name = (req.body.name || '').trim(); if (!name) return res.status(400).json({ error: 'Give your team a name' });
+  if (await Team.findOne({ event: e._id, members: req.user._id })) return res.status(409).json({ error: 'You are already in a team for this event' });
+  const skills = (Array.isArray(req.body.skillsNeeded) ? req.body.skillsNeeded : []).map((x) => String(x).trim()).filter(Boolean).slice(0, 10);
+  const t = await Team.create({ name: name.slice(0, 60), event: e._id, members: [req.user._id], skillsNeeded: skills });
+  res.json(await teamOut(t._id));
+}));
+app.post('/api/teams/:id/join', auth, wrap(async (req, res) => {
+  const t = await Team.findById(req.params.id); if (!t) return res.sendStatus(404);
+  if (await Team.findOne({ event: t.event, members: req.user._id })) return res.status(409).json({ error: 'You are already in a team for this event' });
+  t.members.push(req.user._id); await t.save(); res.json(await teamOut(t._id));
+}));
+app.post('/api/teams/:id/leave', auth, wrap(async (req, res) => {
+  const t = await Team.findById(req.params.id); if (!t) return res.sendStatus(404);
+  t.members.pull(req.user._id);
+  if (!t.members.length) { await t.deleteOne(); return res.json({ deleted: true }); }
+  await t.save(); res.json(await teamOut(t._id));
+}));
+app.delete('/api/teams/:id', auth, wrap(async (req, res) => {
+  const t = await Team.findById(req.params.id); if (!t) return res.sendStatus(404);
+  if (String(t.members[0]) !== String(req.user._id) && req.user.role === 'student') return res.status(403).json({ error: 'Only the team leader can delete the team' });
+  await t.deleteOne(); res.json({ ok: true });
+}));
+app.get('/api/teams/:id/suggestions', auth, wrap(async (req, res) => {
+  const t = await Team.findById(req.params.id); if (!t) return res.sendStatus(404);
+  if (!t.skillsNeeded.length) return res.json([]);
+  const rxs = t.skillsNeeded.map((x) => new RegExp('^' + rxEsc(x) + '$', 'i'));
+  const users = await User.find({ _id: { $nin: t.members }, skills: { $in: rxs } }).select('name username skills openToCollab hasAvatar avatarV').limit(20);
+  res.json(users.map((u) => ({ ...u.toObject(), matches: u.skills.filter((k) => rxs.some((r) => r.test(k))) }))
+    .sort((a, b) => b.matches.length - a.matches.length || Number(b.openToCollab) - Number(a.openToCollab)).slice(0, 8));
 }));
 
 // Notifications

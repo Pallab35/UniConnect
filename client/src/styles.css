@@ -112,3 +112,14 @@ img.avimg{object-fit:cover;background:var(--chip)}
 .thumb{display:flex;flex-direction:column;align-items:flex-start;gap:6px}
 .thumb img{max-width:100%;max-height:260px;border-radius:14px}
 .coverprev{width:100%;max-height:120px;object-fit:cover;border-radius:12px;margin-bottom:12px}
+.evctrl{display:flex;gap:8px;align-items:center}.evctrl input{flex:1}
+.evimg{display:block;width:100%;aspect-ratio:2/1;object-fit:cover;border-radius:16px;margin-bottom:12px}
+.evrow{display:flex;gap:16px;align-items:flex-start}
+.dbadge{flex:none;width:56px;border-radius:14px;background:var(--soft);display:flex;flex-direction:column;align-items:center;padding:6px 0;color:var(--brand)}
+.dbadge b{font-size:22px;line-height:1.1}.dbadge span{font-size:13px;font-weight:600;text-transform:uppercase}
+.evinfo{min-width:0}.evdesc{margin:8px 0 12px;white-space:pre-wrap;word-break:break-word}
+.event .who{font-size:18px}.event h2{font-size:26px}
+.team h3{font-size:18px}.members{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.mem{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:999px;padding:3px 12px 3px 4px}
+.sug{margin-top:12px;display:flex;flex-direction:column;align-items:flex-start;gap:6px}
+.sect{font-size:22px;margin:24px 0 12px}

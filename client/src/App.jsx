@@ -251,6 +251,130 @@ function Profile({ username, me, setMe, open, onUser }) {
   </>;
 }
 
+const when = (d) => new Date(d).toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+
+function Rsvp({ e, onChange }) {
+  const send = async (status) => { const r = await api(`/events/${e._id}/rsvp`, 'POST', { status: e.me === status ? 'none' : status }); onChange({ ...e, ...r }); };
+  return (
+    <div className="row">
+      <button className={e.me === 'going' ? 'on' : ''} onClick={() => send('going')}>Going · {e.goingCount}</button>
+      <button className={e.me === 'interested' ? 'on' : ''} onClick={() => send('interested')}>Interested · {e.interestedCount}</button>
+    </div>
+  );
+}
+
+function EventCard({ e, onOpen, onChange }) {
+  const d = new Date(e.date);
+  return (
+    <article className="card event">
+      {e.hasImage && <img className="evimg" alt={`${e.title} photo`} src={`/api/events/${e._id}/image`} />}
+      <div className="evrow">
+        <div className="dbadge"><b>{d.getDate()}</b><span>{d.toLocaleString(undefined, { month: 'short' })}</span></div>
+        <div className="evinfo">
+          <button className="who" onClick={() => onOpen(e._id)}>{e.title}</button>
+          <div className="mute">{when(e.date)}{e.location && ' · ' + e.location}</div>
+          {e.description && <p className="evdesc">{e.description}</p>}
+        </div>
+      </div>
+      <div className="actions">
+        <Rsvp e={e} onChange={onChange} /><span className="grow" />
+        <button className="link" onClick={() => onOpen(e._id)}>{e.teamCount} team{e.teamCount === 1 ? '' : 's'} · View</button>
+      </div>
+    </article>
+  );
+}
+
+function Events({ openEvent }) {
+  const blank = { title: '', description: '', location: '', date: '' };
+  const [list, setList] = useState([]), [q, setQ] = useState(''), [past, setPast] = useState(false), [form, setForm] = useState(false), [f, setF] = useState(blank), [img, setImg] = useState(null), [err, setErr] = useState('');
+  const load = useCallback(() => api(`/events?when=${past ? 'past' : 'upcoming'}&q=${encodeURIComponent(q)}`).then(setList).catch(() => {}), [q, past]);
+  useEffect(() => { const t = setTimeout(load, 250); return () => clearTimeout(t); }, [load]);
+  const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
+  const pick = async (e) => { const file = e.target.files[0]; e.target.value = ''; if (!file) return; try { setImg(await shrink(file, 1000, 500, true)); setErr(''); } catch (x) { setErr(x.message); } };
+  const create = async (e) => {
+    e.preventDefault(); setErr('');
+    try { await api('/events', 'POST', { ...f, date: f.date ? new Date(f.date).toISOString() : '', image: img }); setF(blank); setImg(null); setForm(false); setPast(false); load(); } catch (x) { setErr(x.message); }
+  };
+  return <>
+    <div className="card evctrl">
+      <input placeholder="Search events" value={q} onChange={(e) => setQ(e.target.value)} />
+      <button className={!past ? 'on' : ''} onClick={() => setPast(false)}>Upcoming</button>
+      <button className={past ? 'on' : ''} onClick={() => setPast(true)}>Past</button>
+      <button className="primary" onClick={() => setForm(!form)}>{form ? 'Close' : 'Create event'}</button>
+    </div>
+    {form && <form className="card eform" onSubmit={create}>
+      <label>Title<input value={f.title} maxLength={120} onChange={set('title')} /></label>
+      <label>Date and time<input type="datetime-local" value={f.date} onChange={set('date')} /></label>
+      <label>Location<input placeholder="Auditorium, Room 301..." value={f.location} onChange={set('location')} /></label>
+      <label>Description<textarea rows={3} maxLength={1000} value={f.description} onChange={set('description')} /></label>
+      <label>Cover photo<input type="file" accept="image/*" onChange={pick} /></label>
+      {img && <img className="coverprev" alt="Selected cover" src={img} />}
+      {err && <p className="err">{err}</p>}
+      <button className="primary">Publish event</button>
+    </form>}
+    {list.length === 0 && <p className="mute">{past ? 'No past events.' : 'No upcoming events yet. Create the first one.'}</p>}
+    {list.map((e) => <EventCard key={e._id} e={e} onOpen={openEvent} onChange={(ev) => setList((l) => l.map((x) => (x._id === ev._id ? ev : x)))} />)}
+  </>;
+}
+
+function TeamCard({ t, me, myTeam, open, act }) {
+  const [sug, setSug] = useState(null);
+  const inTeam = t.members.some((m) => m._id === me._id), leader = t.members[0] && t.members[0]._id === me._id;
+  return (
+    <div className="card team">
+      <div className="row"><h3>{t.name}</h3><span className="grow" /><span className="mute">{t.members.length} member{t.members.length === 1 ? '' : 's'}</span></div>
+      {t.skillsNeeded.length > 0 && <div className="tags"><span className="mute">Needs:</span>{t.skillsNeeded.map((s) => <span key={s} className="tag brandtag">{s}</span>)}</div>}
+      <div className="members">{t.members.map((m) => <button key={m._id} className="who mem" onClick={() => open(m.username)}><Avatar size={28} user={m} /> {m.name}</button>)}</div>
+      <div className="row">
+        {inTeam ? <button onClick={() => act(() => api(`/teams/${t._id}/leave`, 'POST'))}>Leave team</button> : !myTeam && <button className="primary" onClick={() => act(() => api(`/teams/${t._id}/join`, 'POST'))}>Join team</button>}
+        {(leader || me.role !== 'student') && <button className="link danger" onClick={() => act(() => api('/teams/' + t._id, 'DELETE'))}>Delete team</button>}
+        {t.skillsNeeded.length > 0 && <button className="link" onClick={async () => setSug(await api(`/teams/${t._id}/suggestions`))}>Find teammates</button>}
+      </div>
+      {sug && <div className="sug">
+        {sug.length === 0 && <p className="mute">No students with matching skills yet.</p>}
+        {sug.map((u) => <button key={u._id} className="who mem" onClick={() => open(u.username)}><Avatar size={28} user={u} /> {u.name} <span className="mute">{u.matches.join(', ')}</span></button>)}
+      </div>}
+    </div>
+  );
+}
+
+function EventPage({ id, me, open, back }) {
+  const [d, setD] = useState(null), [tf, setTf] = useState({ name: '', skills: '' }), [err, setErr] = useState('');
+  const load = useCallback(() => api('/events/' + id).then(setD).catch(() => setD(false)), [id]);
+  useEffect(() => { load(); }, [load]);
+  if (d === false) return <><button className="link" onClick={back}>← Events</button><p className="mute">This event no longer exists.</p></>;
+  if (!d) return null;
+  const e = d.event, myTeam = d.teams.find((t) => t.members.some((m) => m._id === me._id));
+  const act = async (fn) => { setErr(''); try { await fn(); load(); } catch (x) { setErr(x.message); } };
+  const createTeam = (ev) => { ev.preventDefault(); act(async () => { await api(`/events/${id}/teams`, 'POST', { name: tf.name, skillsNeeded: list(tf.skills) }); setTf({ name: '', skills: '' }); }); };
+  const del = async () => { try { await api('/events/' + id, 'DELETE'); back(); } catch (x) { setErr(x.message); } };
+  return <>
+    <button className="link" onClick={back}>← Events</button>
+    <div className="card event">
+      {e.hasImage && <img className="evimg" alt={`${e.title} photo`} src={`/api/events/${e._id}/image`} />}
+      <h2>{e.title}</h2>
+      <div className="mute">{when(e.date)}{e.location && ' · ' + e.location}</div>
+      {e.description && <p className="evdesc">{e.description}</p>}
+      <div className="mute">Posted by <button className="who" onClick={() => open(e.createdBy.username)}>{e.createdBy.name}</button></div>
+      <div className="actions">
+        <Rsvp e={e} onChange={(ev) => setD({ ...d, event: ev })} /><span className="grow" />
+        {(e.createdBy._id === me._id || me.role !== 'student') && <button className="link danger" onClick={del}>Delete event</button>}
+      </div>
+    </div>
+    {err && <p className="err">{err}</p>}
+    <h3 className="sect">Teams</h3>
+    {d.teams.length === 0 && <p className="mute">No teams yet. Start one below.</p>}
+    {d.teams.map((t) => <TeamCard key={t._id} t={t} me={me} myTeam={myTeam} open={open} act={act} />)}
+    {myTeam ? <p className="mute">You are in the team “{myTeam.name}”. Leave it to join or create another team for this event.</p> : (
+      <form className="card eform" onSubmit={createTeam}>
+        <label>Team name<input value={tf.name} maxLength={60} onChange={(ev) => setTf({ ...tf, name: ev.target.value })} /></label>
+        <label>Skills you need (separate with commas)<input placeholder="React, UI design" value={tf.skills} onChange={(ev) => setTf({ ...tf, skills: ev.target.value })} /></label>
+        <button className="primary">Create team</button>
+      </form>
+    )}
+  </>;
+}
+
 function Notifications() {
   const [ns, setNs] = useState([]);
   useEffect(() => { api('/notifications').then((n) => { setNs(n); api('/notifications/read', 'POST'); }); }, []);
@@ -278,11 +402,11 @@ export default function App() {
   useEffect(() => { document.documentElement.dataset.theme = theme; localStorage.theme = theme; }, [theme]);
   if (!ready) return null; if (!me) return <Auth onAuth={setMe} />;
   const open = (username) => { setView({ t: 'profile', username }); setMenu(false); };
-  const tab = (t, label, icon) => <button className={'tab' + (view.t === t ? ' active' : '')} title={label} aria-label={label} onClick={() => setView({ t })}><Ic d={icon} size={26} />{t === 'notes' && unread > 0 && <span className="badge">{unread}</span>}</button>;
+  const tab = (t, label, icon) => <button className={'tab' + (view.t === t || (t === 'events' && view.t === 'event') ? ' active' : '')} title={label} aria-label={label} onClick={() => setView({ t })}><Ic d={icon} size={26} />{t === 'notes' && unread > 0 && <span className="badge">{unread}</span>}</button>;
   return <>
     <header className="top"><div className="topin">
       <button className="logobtn" aria-label="Go to feed" onClick={() => { setView({ t: 'feed' }); setMenu(false); }}><Logo /></button>
-      <nav className="tabs">{tab('feed', 'Home', P.home)}{tab('notes', 'Alerts', P.bell)}{me.role !== 'student' && tab('mod', 'Moderate', P.shield)}</nav>
+      <nav className="tabs">{tab('feed', 'Home', P.home)}{tab('events', 'Events', P2.cal)}{tab('notes', 'Alerts', P.bell)}{me.role !== 'student' && tab('mod', 'Moderate', P.shield)}</nav>
       <div className="menu">
         <button className="tbtn" aria-label="Switch theme" title={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'} onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}><Ic size={22}>{theme === 'dark' ? <><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></> : <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" />}</Ic></button>
         <button className="avbtn" aria-label="Account menu" onClick={() => setMenu(!menu)}><Avatar size={40} user={me} /></button>
@@ -297,6 +421,8 @@ export default function App() {
       <main>
         {view.t === 'feed' && <Feed me={me} open={open} />}
         {view.t === 'profile' && <Profile key={view.username} username={view.username} me={me} setMe={setMe} open={open} onUser={setProf} />}
+        {view.t === 'events' && <Events openEvent={(id) => setView({ t: 'event', id })} />}
+        {view.t === 'event' && <EventPage key={view.id} id={view.id} me={me} open={open} back={() => setView({ t: 'events' })} />}
         {view.t === 'notes' && <Notifications />}
         {view.t === 'mod' && <Moderation />}
       </main>

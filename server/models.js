@@ -2,6 +2,16 @@ const m = require('mongoose');
 const { Schema, model } = m;
 const id = (ref) => ({ type: Schema.Types.ObjectId, ref });
 module.exports = {
+  Event: model('Event', new Schema({
+    title: { type: String, required: true, maxlength: 120 }, description: { type: String, default: '', maxlength: 1000 },
+    date: { type: Date, required: true }, location: { type: String, default: '', maxlength: 120 },
+    createdBy: id('User'), interested: [id('User')], going: [id('User')],
+    image: { type: Buffer, select: false }, imageType: { type: String, default: '' }, hasImage: { type: Boolean, default: false },
+  }, { timestamps: true })),
+  Team: model('Team', new Schema({
+    name: { type: String, required: true, maxlength: 60 }, event: id('Event'),
+    members: [id('User')], skillsNeeded: { type: [String], default: [] },
+  }, { timestamps: true })),
   User: model('User', new Schema({
     name: { type: String, required: true }, username: { type: String, required: true, unique: true, lowercase: true },
     email: { type: String, required: true, unique: true, lowercase: true }, password: { type: String, required: true },

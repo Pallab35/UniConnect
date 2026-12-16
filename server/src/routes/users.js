@@ -31,7 +31,7 @@ router.get(
     }).select("-password -email");
     if (!u) return res.status(404).json({ error: "User not found" });
     const { withCounts, pop } = require("./posts");
-    const { withCounts, pop } = require("./posts");
+  
     const posts = await pop(Post.find({ author: u._id }).sort("-createdAt"));
     res.json({ user: u, posts: await withCounts(posts) });
   }),

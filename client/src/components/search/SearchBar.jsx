@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Ic } from '../ui/Icon';
 import { api } from '../../utils/api';
+import { SkList } from '../ui/Skeleton';
 
 export function SearchBar({ open }) {
   const [q, setQ] = useState('');
@@ -11,8 +12,9 @@ export function SearchBar({ open }) {
       setRes([]);
       return;
     }
+    setRes(null); // null = loading
     const t = setTimeout(
-      () => api('/search/users?q=' + encodeURIComponent(q)).then(setRes).catch(() => {}),
+      () => api('/users/search?q=' + encodeURIComponent(q)).then(setRes).catch(() => setRes([])),
       250
     );
     return () => clearTimeout(t);
@@ -35,8 +37,9 @@ export function SearchBar({ open }) {
       </div>
       {q.trim() && (
         <div className="results card">
-          {res.length === 0 && <span className="mute">No students found</span>}
-          {res.map((u) => (
+          {res === null && <SkList n={2} />}
+          {res && res.length === 0 && <span className="mute">No students found</span>}
+          {(res || []).map((u) => (
             <button
               key={u._id}
               className="link"

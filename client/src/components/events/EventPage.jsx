@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { Ic } from '../ui/Icon';
 import { TeamCard } from './TeamCard';
 import { Rsvp } from './Rsvp';
+import { SkEventPage } from '../ui/Skeleton';
 import { api, list } from '../../utils/api';
 import { when } from '../../utils/format';
 
@@ -26,7 +27,15 @@ export function EventPage({ id, me, open, back }) {
       </>
     );
 
-  if (!d) return null;
+  if (!d)
+    return (
+      <>
+        <button className="link" onClick={back}>
+          ← Events
+        </button>
+        <SkEventPage />
+      </>
+    );
 
   const e = d.event;
   const myTeam = d.teams.find((t) => t.members.some((m) => m._id === me._id));

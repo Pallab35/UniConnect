@@ -1,9 +1,21 @@
 import { useState } from 'react';
 import { Avatar } from '../ui/Avatar';
+import { SkList } from '../ui/Skeleton';
 import { api } from '../../utils/api';
 
 export function TeamCard({ t, me, myTeam, open, act }) {
   const [sug, setSug] = useState(null);
+  const [finding, setFinding] = useState(false);
+
+  const find = async () => {
+    setFinding(true);
+    try {
+      setSug(await api(`/teams/${t._id}/suggestions`));
+    } catch {
+      setSug(false);
+    }
+    setFinding(false);
+  };
   const inTeam = t.members.some((m) => m._id === me._id);
   const leader = t.members[0] && t.members[0]._id === me._id;
 
@@ -46,12 +58,14 @@ export function TeamCard({ t, me, myTeam, open, act }) {
           </button>
         )}
         {t.skillsNeeded.length > 0 && (
-          <button className="link" onClick={async () => setSug(await api(`/teams/${t._id}/suggestions`))}>
+          <button className="link" onClick={find}>
             Find teammates
           </button>
         )}
       </div>
-      {sug && (
+      {finding && <div className="sug"><SkList n={3} /></div>}
+      {!finding && sug === false && <p className="err">Could not load suggestions.</p>}
+      {!finding && sug && (
         <div className="sug">
           {sug.length === 0 && <p className="mute">No students with matching skills yet.</p>}
           {sug.map((u) => (

@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { Avatar } from "../ui/Avatar";
 import { Ic, ICON_PATHS } from "../ui/Icon";
+import { Comments } from "../ui/Comments";
 import { api } from "../../utils/api";
 import { ago } from "../../utils/format";
 
@@ -8,9 +9,7 @@ export function Post({ p, me, open, onDelete }) {
   const [likes, setLikes] = useState(p.likes.length);
   const [liked, setLiked] = useState(p.likes.includes(me._id));
   const [show, setShow] = useState(false);
-  const [cs, setCs] = useState([]);
   const [count, setCount] = useState(p.commentCount || 0);
-  const [txt, setTxt] = useState("");
   const [reported, setReported] = useState(false);
   const [reposts, setReposts] = useState(p.repostCount || 0);
   const [reposted, setReposted] = useState(p.reposted || false);
@@ -27,23 +26,7 @@ export function Post({ p, me, open, onDelete }) {
     setLiked(d.liked);
   };
 
-  const toggle = async () => {
-    if (!show) {
-      const d = await api(`/posts/${p._id}/comments`);
-      setCs(d);
-      setCount(d.length);
-    }
-    setShow(!show);
-  };
-
-  const send = async (e) => {
-    e.preventDefault();
-    if (!txt.trim()) return;
-    const c = await api(`/posts/${p._id}/comments`, "POST", { text: txt });
-    setCs([...cs, c]);
-    setCount((n) => n + 1);
-    setTxt("");
-  };
+  const toggle = () => setShow(!show);
 
   const mine = p.author._id === me._id || me.role !== "student";
   const isRepost = p.repostOf && typeof p.repostOf === 'object';
@@ -149,21 +132,7 @@ export function Post({ p, me, open, onDelete }) {
         )}
       </div>
       {show && (
-        <div className="comments">
-          {cs.map((c) => (
-            <p key={c._id} className="mute" style={{ margin: "4px 0" }}>
-              <b style={{ color: "var(--ink)" }}>{c.author.name}</b> {c.text}
-            </p>
-          ))}
-          <form className="row" onSubmit={send} style={{ marginTop: 8 }}>
-            <input
-              placeholder="Write a comment"
-              value={txt}
-              onChange={(e) => setTxt(e.target.value)}
-            />
-            <button>Comment</button>
-          </form>
-        </div>
+        <Comments className="comments" url={`/posts/${p._id}/comments`} commentUrl="/posts/comments" me={me} open={open} onCount={setCount} />
       )}
     </article>
   );

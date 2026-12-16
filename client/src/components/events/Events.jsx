@@ -1,11 +1,12 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Ic } from '../ui/Icon';
 import { EventCard } from './EventCard';
+import { SkEvents } from '../ui/Skeleton';
 import { api, shrink } from '../../utils/api';
 
 export function Events({ openEvent }) {
   const blank = { title: '', description: '', location: '', date: '' };
-  const [list, setList] = useState([]);
+  const [list, setList] = useState(null); // null = loading, false = failed
   const [q, setQ] = useState('');
   const [past, setPast] = useState(false);
   const [form, setForm] = useState(false);
@@ -16,11 +17,12 @@ export function Events({ openEvent }) {
   const load = useCallback(() =>
     api(`/events?when=${past ? 'past' : 'upcoming'}&q=${encodeURIComponent(q)}`)
       .then(setList)
-      .catch(() => {}),
+      .catch(() => setList(false)),
     [q, past]
   );
 
   useEffect(() => {
+    setList(null);
     const t = setTimeout(load, 250);
     return () => clearTimeout(t);
   }, [load]);
@@ -95,10 +97,12 @@ export function Events({ openEvent }) {
           <button className="primary">Publish event</button>
         </form>
       )}
-      {list.length === 0 && (
+      {list === null && <SkEvents />}
+      {list === false && <p className="err">Could not load events.</p>}
+      {list && list.length === 0 && (
         <p className="mute">{past ? 'No past events.' : 'No upcoming events yet. Create the first one.'}</p>
       )}
-      {list.map((e) => (
+      {(list || []).map((e) => (
         <EventCard
           key={e._id}
           e={e}

@@ -2,7 +2,7 @@ const express = require('express');
 const router = express.Router();
 const { Post, Comment } = require('../models');
 const { auth, wrap, clean } = require('../middleware/auth');
-const { pic, PHOTO_ERR, notify, pop, sendPic } = require('../utils/helpers');
+const { pic, PUB, PHOTO_ERR, notify, pop, sendPic } = require('../utils/helpers');
 
 const withCounts = async (list, meId) => {
   const single = !Array.isArray(list);
@@ -75,14 +75,44 @@ router.post('/:id/repost', auth, wrap(async (req, res) => {
   res.json({ repostCount: p.repostedBy.length, reposted: !on });
 }));
 
-router.get('/:id/comments', auth, wrap(async (req, res) => res.json(await Comment.find({ post: req.params.id }).sort('createdAt').populate('author', 'name username'))));
+router.get('/:id/comments', auth, wrap(async (req, res) => res.json(await Comment.find({ post: req.params.id }).sort('createdAt').populate('author', PUB))));
 
 router.post('/:id/comments', auth, wrap(async (req, res) => {
   const p = await Post.findById(req.params.id);
-  if (!p || !req.body.text?.trim()) return res.status(400).json({ error: 'Invalid comment' });
-  const c = await Comment.create({ post: p._id, author: req.user._id, text: req.body.text.trim() });
-  await notify(p.author, req.user._id, 'comment', p._id);
-  res.json(await c.populate('author', 'name username'));
+  const text = String(req.body.text || '').trim().slice(0, 500);
+  if (!p || !text) return res.status(400).json({ error: 'Invalid comment' });
+  let parent = null;
+  if (req.body.parent) {
+    parent = await Comment.findById(req.body.parent);
+    if (!parent || String(parent.post) !== String(p._id)) return res.status(400).json({ error: 'That comment no longer exists' });
+  }
+  // A reply to a reply stays in the same thread.
+  const c = await Comment.create({ post: p._id, author: req.user._id, text, parent: parent ? parent.parent || parent._id : null });
+  if (parent) await notify(parent.author, req.user._id, 'reply', p._id);
+  if (!parent || String(parent.author) !== String(p.author)) await notify(p.author, req.user._id, 'comment', p._id);
+  res.json({ id: c._id });
+}));
+
+router.post('/comments/:cid/react', auth, wrap(async (req, res) => {
+  const { emoji } = req.body;
+  if (!['👍', '❤️', '🙏', '😮'].includes(emoji)) return res.status(400).json({ error: 'Unknown reaction' });
+  const c = await Comment.findById(req.params.cid);
+  if (!c) return res.sendStatus(404);
+  const mine = c.reactions.find((x) => String(x.by) === String(req.user._id));
+  const remove = mine?.emoji === emoji;
+  c.reactions = c.reactions.filter((x) => String(x.by) !== String(req.user._id));
+  if (!remove) c.reactions.push({ by: req.user._id, emoji });
+  await c.save();
+  if (!remove && !mine) await notify(c.author, req.user._id, 'commentreact', c.post);
+  res.json({ ok: true });
+}));
+
+router.delete('/comments/:cid', auth, wrap(async (req, res) => {
+  const c = await Comment.findById(req.params.cid);
+  if (!c) return res.sendStatus(404);
+  if (String(c.author) !== String(req.user._id) && req.user.role === 'student') return res.status(403).json({ error: 'Not allowed' });
+  await Comment.deleteMany({ $or: [{ _id: c._id }, { parent: c._id }] });
+  res.json({ ok: true });
 }));
 
 router.post('/:id/report', auth, wrap(async (req, res) => {

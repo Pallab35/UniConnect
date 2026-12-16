@@ -2,16 +2,17 @@ import { useState, useEffect } from "react";
 import { Avatar } from "../ui/Avatar";
 import { Ic } from "../ui/Icon";
 import { Post } from "./Post";
+import { SkPosts } from "../ui/Skeleton";
 import { api, shrink } from "../../utils/api";
 
 export function Feed({ me, open }) {
-  const [posts, setPosts] = useState([]);
+  const [posts, setPosts] = useState(null); // null = loading, false = failed
   const [txt, setTxt] = useState("");
   const [img, setImg] = useState(null);
   const [err, setErr] = useState("");
 
   useEffect(() => {
-    api("/posts/feed").then(setPosts);
+    api("/posts/feed").then(setPosts).catch(() => setPosts(false));
   }, []);
 
   const pick = async (e) => {
@@ -30,7 +31,7 @@ export function Feed({ me, open }) {
     if (!txt.trim() && !img) return;
     try {
       const p = await api("/posts", "POST", { text: txt, image: img });
-      setPosts([p, ...posts]);
+      setPosts((list) => [p, ...(list || [])]);
       setTxt("");
       setImg(null);
       setErr("");
@@ -80,12 +81,14 @@ export function Feed({ me, open }) {
         )}
         {err && <p className="err">{err}</p>}
       </div>
-      {posts.length === 0 && (
+      {posts === null && <SkPosts />}
+      {posts === false && <p className="err">Could not load the feed.</p>}
+      {posts && posts.length === 0 && (
         <p className="mute">
           Nothing here yet. Share the first post or follow someone.
         </p>
       )}
-      {posts.map((p) => (
+      {(posts || []).map((p) => (
         <Post
           key={p._id}
           p={p}

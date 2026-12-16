@@ -3,6 +3,7 @@ import { Avatar } from '../ui/Avatar';
 import { Ic } from '../ui/Icon';
 import { Post } from '../feed/Post';
 import { About } from './About';
+import { SkProfile } from '../ui/Skeleton';
 import { api, shrink, list } from '../../utils/api';
 
 export function Profile({ username, me, setMe, open, onUser }) {
@@ -10,15 +11,16 @@ export function Profile({ username, me, setMe, open, onUser }) {
   const [edit, setEdit] = useState(false);
   const [f, setF] = useState({});
   const [perr, setPerr] = useState('');
+  const [failed, setFailed] = useState(false);
 
-  const load = useCallback(() => api('/users/' + username).then((x) => { setD(x); onUser(x.user); }), [username, onUser]);
+  const load = useCallback(() => api('/users/' + username).then((x) => { setD(x); onUser(x.user); }).catch(() => { setFailed(true); onUser(false); }), [username, onUser]);
 
   useEffect(() => {
     load();
     return () => onUser(null);
   }, [load, onUser]);
 
-  if (!d) return null;
+  if (!d) return failed ? <p className="err">Could not load this profile.</p> : <SkProfile />;
 
   const u = d.user;
   const self = u._id === me._id;

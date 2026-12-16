@@ -10,6 +10,8 @@ import { EventPage } from './components/events/EventPage';
 import { Notifications } from './components/notifications/Notifications';
 import { Moderation } from './components/moderation/Moderation';
 import { Header } from './components/layout/Header';
+import { LostFound } from './components/lostfound/LostFound';
+import { SkApp, SkAbout } from './components/ui/Skeleton';
 
 export default function App() {
   const [me, setMe] = useState(null);
@@ -47,7 +49,7 @@ export default function App() {
     localStorage.theme = theme;
   }, [theme]);
 
-  if (!ready) return null;
+  if (!ready) return <SkApp />;
   if (!me) return <Auth onAuth={setMe} />;
 
   const open = (username) => {
@@ -69,35 +71,41 @@ export default function App() {
         open={open}
       />
       <div className="grid">
-        <aside className="left">
-          <SearchBar open={open} />
-          {view.t === 'profile' && prof && <About u={prof} />}
-        </aside>
-        <main>
-          {view.t === 'feed' && <Feed me={me} open={open} />}
-          {view.t === 'profile' && (
-            <Profile
-              key={view.username}
-              username={view.username}
-              me={me}
-              setMe={setMe}
-              open={open}
-              onUser={setProf}
-            />
-          )}
-          {view.t === 'events' && <Events openEvent={(id) => setView({ t: 'event', id })} />}
-          {view.t === 'event' && (
-            <EventPage
-              key={view.id}
-              id={view.id}
-              me={me}
-              open={open}
-              back={() => setView({ t: 'events' })}
-            />
-          )}
-          {view.t === 'notes' && <Notifications />}
-          {view.t === 'mod' && <Moderation />}
-        </main>
+        {view.t === 'lost' ? (
+          <LostFound me={me} open={open} />
+        ) : (
+          <>
+            <aside className="left">
+              <SearchBar open={open} />
+              {view.t === 'profile' && (prof ? <About u={prof} /> : prof === null && <SkAbout />)}
+            </aside>
+            <main>
+              {view.t === 'feed' && <Feed me={me} open={open} />}
+              {view.t === 'profile' && (
+                <Profile
+                  key={view.username}
+                  username={view.username}
+                  me={me}
+                  setMe={setMe}
+                  open={open}
+                  onUser={setProf}
+                />
+              )}
+              {view.t === 'events' && <Events openEvent={(id) => setView({ t: 'event', id })} />}
+              {view.t === 'event' && (
+                <EventPage
+                  key={view.id}
+                  id={view.id}
+                  me={me}
+                  open={open}
+                  back={() => setView({ t: 'events' })}
+                />
+              )}
+              {view.t === 'notes' && <Notifications />}
+              {view.t === 'mod' && <Moderation />}
+            </main>
+          </>
+        )}
       </div>
     </>
   );

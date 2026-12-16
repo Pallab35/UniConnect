@@ -136,3 +136,51 @@ img.avimg{object-fit:cover;background:var(--chip)}
 .mem{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:999px;padding:3px 12px 3px 4px}
 .sug{margin-top:12px;display:flex;flex-direction:column;align-items:flex-start;gap:6px}
 .sect{font-size:22px;margin:24px 0 12px}
+.sk{display:block;flex:none;max-width:100%;background:var(--soft) linear-gradient(90deg,transparent 30%,color-mix(in srgb,var(--chip) 60%,transparent) 50%,transparent 70%) 0 0/300% 100%;animation:sk 1.4s linear infinite}
+.sk-lines{display:flex;flex-direction:column;gap:8px}
+.sk-grow{flex:1;min-width:0}
+.sk-list{display:flex;flex-direction:column;gap:10px;width:100%}
+@keyframes sk{from{background-position:100% 0}to{background-position:0 0}}
+@media(prefers-reduced-motion:reduce){.sk{animation:none}}
+
+.right{grid-column:3;position:sticky;top:72px;max-width:300px;width:100%}
+select{font:inherit;color:var(--ink);width:100%;background:var(--soft);border:1px solid transparent;border-radius:16px;padding:10px 14px;margin-top:6px}
+.lf-filters h3,.right h3{font-size:18px;margin:0 0 6px}
+.lf-filters label{display:block}
+button.tag{border:0}
+.lf-top{display:flex;justify-content:space-between;align-items:center;gap:12px}.lf-top h2{font-size:22px}.lf-top button{flex:none}
+.lf-tabs{display:flex;gap:6px;padding:10px}.lf-tabs button{flex:1;border:0}
+.lf-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 16px;align-items:start}
+.lf-item{padding:0;overflow:hidden}
+.lf-photo{position:relative;height:130px;background:var(--chip);display:flex;align-items:center;justify-content:center}
+.lf-photo img{width:100%;height:100%;object-fit:cover}
+.lf-badge{position:absolute;top:10px;left:10px;border-radius:999px;padding:2px 10px;font-size:13px;font-weight:600;background:#e3f6ec;color:#16794a}
+.lf-badge.lost{background:#fdeaea;color:#b42323}
+.lf-badge.score{left:auto;right:10px;background:#ece9fe;color:#4b2fd6}
+.lf-body{padding:12px 14px;word-break:break-word}.lf-body p{margin:8px 0;font-size:14px}
+.lf-body textarea{margin:8px 0}
+.lf-actions{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-top:10px}
+.lf-claim{background:var(--soft);border-radius:12px;padding:8px 12px;margin-top:8px;font-size:14px}
+.lf-match{display:flex;width:100%;justify-content:space-between;align-items:center;gap:8px;text-align:left;border:0;border-top:1px solid var(--line);border-radius:0;padding:10px 0}
+.lf-match>span:first-child{display:flex;flex-direction:column}
+.lf-how{padding-left:18px;margin:8px 0 0}
+@media(max-width:900px){.right{grid-column:1;position:static;max-width:none}}
+@media(max-width:520px){.lf-grid{grid-template-columns:minmax(0,1fr)}.lf-top{flex-wrap:wrap}.lf-tabs button{padding:6px}}
+@media(max-width:600px){.topin{padding:0 8px}.topin .brand>span{display:none}.tabs{gap:0}.tab{width:42px}}
+.lf-click{cursor:pointer}
+.lf-status{display:inline-block;border-radius:999px;padding:1px 10px;margin:4px 0;font-size:13px;font-weight:600;background:#fff3d6;color:#8a5a00}
+.lf-status.done{background:#e3f6ec;color:#16794a}
+.lf-dialog{width:min(520px,calc(100vw - 24px));max-height:90vh;overflow:auto;padding:0;border:0;border-radius:24px;background:var(--card);color:var(--ink);box-shadow:var(--shadow)}
+.lf-dialog::backdrop{background:rgba(5,10,30,.55)}
+.lf-close{display:block;margin:10px 12px 10px auto}
+.lf-detail{margin:0}.lf-detail h2{font-size:24px}
+.lf-detail .lf-photo{height:280px}.lf-detail .lf-photo img{object-fit:contain}
+.lf-comments{border-top:1px solid var(--line);padding:12px 14px 16px}.lf-comments h3{margin:0;font-size:18px}
+.lf-comment{display:flex;gap:10px;margin-top:12px}
+.lf-bubble{background:var(--soft);border-radius:14px;padding:8px 12px;word-break:break-word}
+.lf-react{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px;font-size:13px}
+.lf-react button:not(.link){padding:1px 8px}
+.lf-react button.on{background:color-mix(in srgb,var(--brand) 14%,transparent)}
+.lf-replies{margin-left:40px}
+.lf-write{margin-top:10px}.lf-write button{flex:none}
+.lf-count{padding-left:0;margin-top:8px}

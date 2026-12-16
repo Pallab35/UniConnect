@@ -18,8 +18,8 @@ router.get('/:username', auth, wrap(async (req, res) => {
   const u = await User.findOne({ username: req.params.username.toLowerCase() }).select('-password -email');
   if (!u) return res.status(404).json({ error: 'User not found' });
   const { withCounts, pop } = require('./posts');
-  const posts = await Post.find({ author: u._id }).sort('-createdAt').populate('author', 'name username');
-  res.json({ user: u, posts: await withCounts(await pop(posts)) });
+  const posts = await pop(Post.find({ author: u._id }).sort('-createdAt'));
+  res.json({ user: u, posts: await withCounts(posts) });
 }));
 
 router.patch('/me', auth, wrap(async (req, res) => {

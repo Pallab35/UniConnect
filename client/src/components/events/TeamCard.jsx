@@ -1,0 +1,68 @@
+import { useState } from 'react';
+import { Avatar } from '../ui/Avatar';
+import { api } from '../../utils/api';
+
+export function TeamCard({ t, me, myTeam, open, act }) {
+  const [sug, setSug] = useState(null);
+  const inTeam = t.members.some((m) => m._id === me._id);
+  const leader = t.members[0] && t.members[0]._id === me._id;
+
+  return (
+    <div className="card team">
+      <div className="row">
+        <h3>{t.name}</h3>
+        <span className="grow" />
+        <span className="mute">{t.members.length} member{t.members.length === 1 ? '' : 's'}</span>
+      </div>
+      {t.skillsNeeded.length > 0 && (
+        <div className="tags">
+          <span className="mute">Needs:</span>
+          {t.skillsNeeded.map((s) => (
+            <span key={s} className="tag brandtag">{s}</span>
+          ))}
+        </div>
+      )}
+      <div className="members">
+        {t.members.map((m) => (
+          <button key={m._id} className="who mem" onClick={() => open(m.username)}>
+            <Avatar size={28} user={m} />
+            {m.name}
+          </button>
+        ))}
+      </div>
+      <div className="row">
+        {inTeam ? (
+          <button onClick={() => act(() => api(`/teams/${t._id}/leave`, 'POST'))}>
+            Leave team
+          </button>
+        ) : !myTeam && (
+          <button className="primary" onClick={() => act(() => api(`/teams/${t._id}/join`, 'POST'))}>
+            Join team
+          </button>
+        )}
+        {(leader || me.role !== 'student') && (
+          <button className="link danger" onClick={() => act(() => api('/teams/' + t._id, 'DELETE'))}>
+            Delete team
+          </button>
+        )}
+        {t.skillsNeeded.length > 0 && (
+          <button className="link" onClick={async () => setSug(await api(`/teams/${t._id}/suggestions`))}>
+            Find teammates
+          </button>
+        )}
+      </div>
+      {sug && (
+        <div className="sug">
+          {sug.length === 0 && <p className="mute">No students with matching skills yet.</p>}
+          {sug.map((u) => (
+            <button key={u._id} className="who mem" onClick={() => open(u.username)}>
+              <Avatar size={28} user={u} />
+              {u.name}{' '}
+              <span className="mute">{u.matches.join(', ')}</span>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

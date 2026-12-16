@@ -1,0 +1,80 @@
+require('dotenv').config();
+const express = require('express');
+const mongoose = require('mongoose');
+const cors = require('cors');
+const cookieParser = require('cookie-parser');
+const path = require('path');
+const { User, Post, Comment, Notification, Event, Team } = require('./models');
+const authRoutes = require('./routes/auth');
+const userRoutes = require('./routes/users');
+const postRoutes = require('./routes/posts');
+const eventRoutes = require('./routes/events');
+const teamRoutes = require('./routes/teams');
+const notificationRoutes = require('./routes/notifications');
+const moderationRoutes = require('./routes/moderation');
+const { auth, token } = require('./middleware/auth');
+const { PUB, sendPic } = require('./utils/helpers');
+
+const app = express();
+app.use(cors({ origin: true, credentials: true }));
+app.use(express.json({ limit: '2mb' }));
+app.use(cookieParser());
+
+const MONGO = process.env.MONGO_URI || 'mongodb://127.0.0.1:27017/uniconnect';
+mongoose.connect(MONGO).then(() => console.log('MongoDB connected')).catch((e) => console.error(e));
+
+app.get('/api/me', auth, (req, res) => res.json(req.user.toObject()));
+app.post('/api/me/update', auth, async (req, res) => {
+  const allowed = ['name', 'bio', 'skills', 'openToCollab', 'social'];
+  const updates = {};
+  for (const k of allowed) if (req.body[k] !== undefined) updates[k] = req.body[k];
+  const u = await User.findByIdAndUpdate(req.user._id, { $set: updates }, { new: true, runValidators: true }).select(PUB);
+  res.json(u);
+});
+app.post('/api/me/avatar', auth, async (req, res) => {
+  const u = await User.findByIdAndUpdate(req.user._id, { image: req.body.image, hasAvatar: true, avatarV: Date.now() }, { new: true }).select(PUB);
+  res.json(u);
+});
+app.post('/api/me/cover', auth, async (req, res) => {
+  const u = await User.findByIdAndUpdate(req.user._id, { cover: req.body.cover, hasCover: true, coverV: Date.now() }, { new: true }).select(PUB);
+  res.json(u);
+});
+
+app.use('/api/auth', authRoutes);
+app.use('/api/users', userRoutes);
+app.use('/api/posts', postRoutes);
+app.use('/api/events', eventRoutes);
+app.use('/api/teams', teamRoutes);
+app.use('/api/notifications', notificationRoutes);
+app.use('/api', moderationRoutes);
+
+app.get('/api/search', auth, async (req, res) => {
+  const { q, type, limit } = req.query;
+  if (!q || q.length < 2) return res.json([]);
+  const r = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+  const lim = Math.min(Number(limit) || 10, 20);
+  if (type === 'users') {
+    const users = await User.find({ $or: [{ name: r }, { username: r }] }).select(PUB).limit(lim);
+    return res.json(users);
+  }
+  if (type === 'posts') {
+    const posts = await Post.find({ text: r, hidden: { $ne: true } }).populate('author', PUB).sort({ createdAt: -1 }).limit(lim);
+    return res.json(posts);
+  }
+  if (type === 'events') {
+    const events = await Event.find({ $or: [{ title: r }, { description: r }] }).populate('author', PUB).sort({ createdAt: -1 }).limit(lim);
+    return res.json(events);
+  }
+  const [users, posts, events] = await Promise.all([
+    User.find({ $or: [{ name: r }, { username: r }] }).select(PUB).limit(lim),
+    Post.find({ text: r, hidden: { $ne: true } }).populate('author', PUB).sort({ createdAt: -1 }).limit(lim),
+    Event.find({ $or: [{ title: r }, { description: r }] }).populate('author', PUB).sort({ createdAt: -1 }).limit(lim)
+  ]);
+  res.json({ users, posts, events });
+});
+
+app.use('/uploads', express.static(path.join(__dirname, '..', 'uploads')));
+app.get('/api/photo/:collection/:id', async (req, res) => sendPic(req, res, req.params.collection, req.params.id));
+
+const PORT = process.env.PORT || 5000;
+app.listen(PORT, () => console.log(`API on http://localhost:${PORT}`));

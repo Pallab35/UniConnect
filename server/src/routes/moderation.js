@@ -12,7 +12,7 @@ router.post('/reports/post/:id', auth, wrap(async (req, res) => {
   p.reports.push({ by: req.user._id, reason: String(reason || '').slice(0, 200), at: new Date() });
   await p.save();
   if (req.user.role !== 'admin' && p.author) {
-    await notify(p.author, { type: 'report', actor: req.user._id, post: p._id, reason: reason || 'Reported' });
+    await notify(p.author, req.user._id, 'report', p._id);
   }
   res.json({ ok: true });
 }));
@@ -25,7 +25,7 @@ router.post('/reports/comment/:id', auth, wrap(async (req, res) => {
   c.reports.push({ by: req.user._id, reason: String(reason || '').slice(0, 200), at: new Date() });
   await c.save();
   if (req.user.role !== 'admin' && c.author) {
-    await notify(c.author, { type: 'report', actor: req.user._id, comment: c._id, reason: reason || 'Reported' });
+    await notify(c.author, req.user._id, 'report', c._id);
   }
   res.json({ ok: true });
 }));

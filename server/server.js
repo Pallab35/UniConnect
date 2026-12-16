@@ -58,7 +58,7 @@ app.get('/api/users/:id/cover', sendPic(User, 'cover', 'coverType'));
 app.get('/api/users/:username', auth, wrap(async (req, res) => {
   const u = await User.findOne({ username: req.params.username.toLowerCase() }).select('-password -email');
   if (!u) return res.status(404).json({ error: 'User not found' });
-  res.json({ user: u, posts: await Post.find({ author: u._id }).sort('-createdAt').populate('author', 'name username') });
+  res.json({ user: u, posts: await withCounts(await Post.find({ author: u._id }).sort('-createdAt').populate('author', 'name username')) });
 }));
 app.patch('/api/me', auth, wrap(async (req, res) => {
   const b = req.body, arr = (a) => (Array.isArray(a) ? a.map((x) => String(x).trim()).filter(Boolean).slice(0, 12) : undefined);
@@ -85,18 +85,40 @@ app.post('/api/users/:id/follow', auth, wrap(async (req, res) => {
 }));
 
 // Posts
-const pop = (q) => q.populate('author', 'name username hasAvatar avatarV');
+const pop = (q) => q.populate('author', 'name username hasAvatar avatarV').populate({
+  path: 'repostOf',
+  select: 'text hasImage image imageType author createdAt',
+  populate: { path: 'author', select: 'name username hasAvatar avatarV' }
+});
+const withCounts = async (list, meId) => {
+  const single = !Array.isArray(list), arr = single ? [list] : list;
+  const out = await Promise.all(arr.map(async (p) => {
+    const o = p.toObject();
+    const isRepost = o.repostOf && typeof o.repostOf === 'object';
+    const originalId = isRepost ? o.repostOf._id : o._id;
+    const originalRepostedBy = isRepost ? (o.repostOf.repostedBy || []) : (o.repostedBy || []);
+    // For repost posts, the "reposted" flag means the current user is the author of this repost
+    const reposted = isRepost ? String(o.author) === String(meId) : originalRepostedBy.some((b) => String(b) === String(meId));
+    return { ...o,
+      commentCount: await Comment.countDocuments({ post: o._id }),
+      repostCount: await Post.countDocuments({ repostOf: originalId }),
+      reposted };
+  }));
+  return single ? out[0] : out;
+};
 app.get('/api/posts/feed', auth, wrap(async (req, res) => {
   const ids = [...req.user.following, req.user._id];
   const mine = await pop(Post.find({ author: { $in: ids }, flagged: false }).sort('-createdAt').limit(50));
-  res.json(mine.length > 3 ? mine : await pop(Post.find({ flagged: false }).sort('-createdAt').limit(50)));
+  const reposts = await pop(Post.find({ repostOf: { $in: ids }, flagged: false }).sort('-createdAt').limit(50));
+  const posts = mine.length > 3 ? [...mine, ...reposts] : await pop(Post.find({ flagged: false }).sort('-createdAt').limit(50));
+  res.json(await withCounts(posts, req.user._id));
 }));
 app.post('/api/posts', auth, wrap(async (req, res) => {
   const text = (req.body.text || '').trim(), img = req.body.image ? pic(req.body.image) : null;
   if (req.body.image && !img) return res.status(400).json({ error: PHOTO_ERR });
   if (!text && !img) return res.status(400).json({ error: 'Write something or add a photo' });
   const p = await Post.create({ author: req.user._id, text, ...(img && { image: img.buf, imageType: img.type, hasImage: true }) });
-  res.json(await pop(Post.findById(p._id)));
+  res.json(await withCounts(await pop(Post.findById(p._id))));
 }));
 app.delete('/api/posts/:id', auth, wrap(async (req, res) => {
   const p = await Post.findById(req.params.id); if (!p) return res.sendStatus(404);
@@ -108,6 +130,17 @@ app.post('/api/posts/:id/react', auth, wrap(async (req, res) => {
   const on = p.likes.some((i) => String(i) === String(req.user._id));
   on ? p.likes.pull(req.user._id) : (p.likes.push(req.user._id), await notify(p.author, req.user._id, 'like', p._id));
   await p.save(); res.json({ likes: p.likes.length, liked: !on });
+}));
+app.post('/api/posts/:id/repost', auth, wrap(async (req, res) => {
+  const p = await Post.findById(req.params.id); if (!p) return res.sendStatus(404);
+  const on = p.repostedBy && p.repostedBy.some((b) => String(b) === String(req.user._id));
+  if (on) { p.repostedBy.pull(req.user._id); await Post.deleteMany({ repostOf: p._id, author: req.user._id }); }
+  else {
+    p.repostedBy.push(req.user._id);
+    await Post.create({ author: req.user._id, repostOf: p._id, text: '' });
+    await notify(p.author, req.user._id, 'repost', p._id);
+  }
+  await p.save(); res.json({ repostCount: p.repostedBy.length, reposted: !on });
 }));
 app.get('/api/posts/:id/comments', auth, wrap(async (req, res) => res.json(await Comment.find({ post: req.params.id }).sort('createdAt').populate('author', 'name username'))));
 app.post('/api/posts/:id/comments', auth, wrap(async (req, res) => {

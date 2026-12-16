@@ -27,9 +27,10 @@ module.exports = {
     author: id('User'), text: { type: String, default: '', maxlength: 1000 },
     image: { type: Buffer, select: false }, imageType: { type: String, default: '' }, hasImage: { type: Boolean, default: false },
     likes: [id('User')], reports: [{ by: id('User'), reason: String }], flagged: { type: Boolean, default: false },
+    repostOf: id('Post'), repostedBy: [id('User')],
   }, { timestamps: true })),
   Comment: model('Comment', new Schema({ post: id('Post'), author: id('User'), text: { type: String, required: true, maxlength: 500 } }, { timestamps: true })),
   Notification: model('Notification', new Schema({
-    user: id('User'), from: id('User'), type: { type: String, enum: ['follow', 'like', 'comment'] }, post: id('Post'), read: { type: Boolean, default: false },
+    user: id('User'), from: id('User'), type: { type: String, enum: ['follow', 'like', 'comment', 'repost'] }, post: id('Post'), read: { type: Boolean, default: false },
   }, { timestamps: true })),
 };

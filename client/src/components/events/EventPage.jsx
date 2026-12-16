@@ -1,0 +1,124 @@
+import { useState, useEffect, useCallback } from 'react';
+import { Ic } from '../ui/Icon';
+import { TeamCard } from './TeamCard';
+import { Rsvp } from './Rsvp';
+import { api, list } from '../../utils/api';
+import { when } from '../../utils/format';
+
+export function EventPage({ id, me, open, back }) {
+  const [d, setD] = useState(null);
+  const [tf, setTf] = useState({ name: '', skills: '' });
+  const [err, setErr] = useState('');
+
+  const load = useCallback(() => api('/events/' + id).then(setD).catch(() => setD(false)), [id]);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  if (d === false)
+    return (
+      <>
+        <button className="link" onClick={back}>
+          ← Events
+        </button>
+        <p className="mute">This event no longer exists.</p>
+      </>
+    );
+
+  if (!d) return null;
+
+  const e = d.event;
+  const myTeam = d.teams.find((t) => t.members.some((m) => m._id === me._id));
+
+  const act = async (fn) => {
+    setErr('');
+    try {
+      await fn();
+      load();
+    } catch (x) {
+      setErr(x.message);
+    }
+  };
+
+  const createTeam = (ev) => {
+    ev.preventDefault();
+    act(async () => {
+      await api(`/events/${id}/teams`, 'POST', { name: tf.name, skillsNeeded: list(tf.skills) });
+      setTf({ name: '', skills: '' });
+    });
+  };
+
+  const del = async () => {
+    try {
+      await api('/events/' + id, 'DELETE');
+      back();
+    } catch (x) {
+      setErr(x.message);
+    }
+  };
+
+  return (
+    <>
+      <button className="link" onClick={back}>
+        ← Events
+      </button>
+      <div className="card event">
+        {e.hasImage && (
+          <img className="evimg" alt={`${e.title} photo`} src={`/api/events/${e._id}/image`} />
+        )}
+        <h2>{e.title}</h2>
+        <div className="mute">
+          {when(e.date)}{e.location && ' · ' + e.location}
+        </div>
+        {e.description && <p className="evdesc">{e.description}</p>}
+        <div className="mute">
+          Posted by{' '}
+          <button className="who" onClick={() => open(e.createdBy.username)}>
+            {e.createdBy.name}
+          </button>
+        </div>
+        <div className="actions">
+          <Rsvp e={e} onChange={(ev) => setD({ ...d, event: ev })} />
+          <span className="grow" />
+          {(e.createdBy._id === me._id || me.role !== 'student') && (
+            <button className="link danger" onClick={del}>
+              Delete event
+            </button>
+          )}
+        </div>
+      </div>
+      {err && <p className="err">{err}</p>}
+      <h3 className="sect">Teams</h3>
+      {d.teams.length === 0 && <p className="mute">No teams yet. Start one below.</p>}
+      {d.teams.map((t) => (
+        <TeamCard key={t._id} t={t} me={me} myTeam={myTeam} open={open} act={act} />
+      ))}
+      {myTeam ? (
+        <p className="mute">
+          You are in the team &quot;{myTeam.name}&quot;. Leave it to join or create another team for this event.
+        </p>
+      ) : (
+        <form className="card eform" onSubmit={createTeam}>
+          <label>
+            Team name
+            <input
+              value={tf.name}
+              maxLength={60}
+              onChange={(ev) => setTf({ ...tf, name: ev.target.value })}
+            />
+          </label>
+          <label>
+            Skills you need (separate with commas)
+            <input
+              placeholder="React, UI design"
+              value={tf.skills}
+              onChange={(ev) => setTf({ ...tf, skills: ev.target.value })}
+            />
+          </label>
+          <button className="primary">Create team</button>
+        </form>
+      )}
+    </>
+  );
+}

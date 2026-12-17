@@ -26,6 +26,7 @@ export function Header({ me, theme, setTheme, view, setView, setMenu, menu, unre
           {tab('feed', 'Home', ICON_PATHS.home)}
           {tab('events', 'Events', ICON_PATHS.cal)}
           {tab('lost', 'Lost & Found', ICON_PATHS.lost)}
+          {tab('help', 'Academic Help', ICON_PATHS.help)}
           {tab('notes', 'Alerts', ICON_PATHS.bell)}
           {me.role !== 'student' && tab('mod', 'Moderate', ICON_PATHS.shield)}
         </nav>

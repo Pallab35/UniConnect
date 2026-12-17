@@ -40,6 +40,13 @@ router.post('/', auth, wrap(async (req, res) => {
   res.json(await withCounts(await pop(Post.findById(p._id))));
 }));
 
+// one post, for opening it from a notification
+router.get('/:id', auth, wrap(async (req, res) => {
+  const p = await pop(Post.findById(req.params.id));
+  if (!p || (p.flagged && req.user.role === 'student')) return res.sendStatus(404);
+  res.json(await withCounts(p, req.user._id));
+}));
+
 router.get('/:id/image', sendPic(Post, 'image', 'imageType'));
 
 router.delete('/:id', auth, wrap(async (req, res) => {

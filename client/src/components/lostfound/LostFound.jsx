@@ -9,14 +9,14 @@ import { api } from '../../utils/api';
 const TABS = [['all', 'All items'], ['lost', 'Lost'], ['found', 'Found'], ['mine', 'My reports']];
 const DATES = [['', 'Any time'], ['1', 'Last 24 hours'], ['7', 'Last 7 days'], ['30', 'Last 30 days']];
 
-export function LostFound({ me, open }) {
+export function LostFound({ me, open, focus }) {
   const [items, setItems] = useState(null); // null = loading, false = failed
   const [tab, setTab] = useState('all');
   const [cat, setCat] = useState('');
   const [place, setPlace] = useState('');
   const [days, setDays] = useState('');
   const [form, setForm] = useState(false);
-  const [selId, setSelId] = useState(null);
+  const [selId, setSelId] = useState(focus || null);
 
   const load = useCallback(() => api('/lostfound').then(setItems).catch(() => setItems(false)), []);
   useEffect(() => {
@@ -92,6 +92,7 @@ export function LostFound({ me, open }) {
           </div>
         )}
         {items === false && <p className="err">Could not load items.</p>}
+        {items && selId && !selected && <p className="mute">That report is no longer available.</p>}
         {items && shown.length === 0 && <p className="mute">No items to show.</p>}
         <div className="lf-grid">
           {shown.map((i) => <ItemCard key={i._id} item={i} open={open} reload={load} onView={() => setSelId(i._id)} />)}

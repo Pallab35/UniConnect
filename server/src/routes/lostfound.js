@@ -69,7 +69,7 @@ router.post('/:id/claim', auth, wrap(async (req, res) => {
   if (item.claims.some((c) => same(c.by, req.user._id))) return res.status(409).json({ error: 'You already responded' });
   item.claims.push({ by: req.user._id, message });
   await item.save();
-  await notify(item.reporter, req.user._id, 'claim');
+  await notify(item.reporter, req.user._id, 'claim', undefined, { item: item._id });
   res.json({ ok: true });
 }));
 
@@ -107,8 +107,8 @@ router.post('/:id/comments', auth, wrap(async (req, res) => {
   }
   // A reply to a reply stays in the same thread.
   const c = await LostComment.create({ item: item._id, author: req.user._id, text, parent: parent ? parent.parent || parent._id : null });
-  if (parent) await notify(parent.author, req.user._id, 'itemreply');
-  if (!parent || !same(parent.author, item.reporter)) await notify(item.reporter, req.user._id, 'itemcomment');
+  if (parent) await notify(parent.author, req.user._id, 'itemreply', undefined, { item: item._id });
+  if (!parent || !same(parent.author, item.reporter)) await notify(item.reporter, req.user._id, 'itemcomment', undefined, { item: item._id });
   res.json({ id: c._id });
 }));
 
@@ -122,7 +122,7 @@ router.post('/comments/:cid/react', auth, wrap(async (req, res) => {
   c.reactions = c.reactions.filter((x) => !same(x.by, req.user._id));
   if (!remove) c.reactions.push({ by: req.user._id, emoji });
   await c.save();
-  if (!remove && !mine) await notify(c.author, req.user._id, 'itemreact');
+  if (!remove && !mine) await notify(c.author, req.user._id, 'itemreact', undefined, { item: c.item });
   res.json({ ok: true });
 }));
 

@@ -6,7 +6,7 @@ import { ago } from '../../utils/format';
 
 const EMOJIS = ['👍', '❤️', '🙏', '😮'];
 
-function Write({ placeholder, onSend, autoFocus }) {
+function Write({ placeholder, onSend, autoFocus, maxLength }) {
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const send = async (e) => {
@@ -18,14 +18,14 @@ function Write({ placeholder, onSend, autoFocus }) {
   };
   return (
     <form className="row lf-write" onSubmit={send}>
-      <input autoFocus={autoFocus} maxLength={500} aria-label={placeholder} placeholder={placeholder} value={text} onChange={(e) => setText(e.target.value)} />
+      <input autoFocus={autoFocus} maxLength={maxLength} aria-label={placeholder} placeholder={placeholder} value={text} onChange={(e) => setText(e.target.value)} />
       <button disabled={busy}>Send</button>
     </form>
   );
 }
 
 // url: where this item's comments live. commentUrl: base for reacting to or deleting one comment.
-export function Comments({ url, commentUrl, me, open, onCount, title, hint, className }) {
+export function Comments({ url, commentUrl, me, open, onCount, title, hint, className, placeholder = 'Write a comment', empty = 'No comments yet.', maxLength = 500, extra }) {
   const [list, setList] = useState(null); // null = loading
   const [replyTo, setReplyTo] = useState(null);
   const [err, setErr] = useState('');
@@ -83,6 +83,7 @@ export function Comments({ url, commentUrl, me, open, onCount, title, hint, clas
               </button>
             );
           })}
+          {extra?.(c)}
           <button className="link" onClick={() => setReplyTo(replyTo === c._id ? null : c._id)}>Reply</button>
           {(c.author._id === me._id || me.role !== 'student') && (
             <button className="link danger" onClick={() => window.confirm('Delete this comment?') && act(() => api(`${commentUrl}/${c._id}`, 'DELETE'), true)}>
@@ -90,7 +91,7 @@ export function Comments({ url, commentUrl, me, open, onCount, title, hint, clas
             </button>
           )}
         </div>
-        {replyTo === c._id && <Write autoFocus placeholder={`Reply to ${c.author.name}`} onSend={send(c._id)} />}
+        {replyTo === c._id && <Write autoFocus maxLength={maxLength} placeholder={`Reply to ${c.author.name}`} onSend={send(c._id)} />}
       </div>
     </div>
   );
@@ -100,7 +101,7 @@ export function Comments({ url, commentUrl, me, open, onCount, title, hint, clas
       {title && <h3>{title}</h3>}
       {hint && <p className="mute">{hint}</p>}
       {list === null && <SkList n={2} />}
-      {list && list.length === 0 && <p className="mute">No comments yet.</p>}
+      {list && list.length === 0 && <p className="mute">{empty}</p>}
       {(list || []).filter((c) => !c.parent).map((c) => (
         <div key={c._id}>
           {render(c)}
@@ -110,7 +111,7 @@ export function Comments({ url, commentUrl, me, open, onCount, title, hint, clas
         </div>
       ))}
       {err && <p className="err">{err}</p>}
-      <Write placeholder="Write a comment" onSend={send(null)} />
+      <Write maxLength={maxLength} placeholder={placeholder} onSend={send(null)} />
     </section>
   );
 }

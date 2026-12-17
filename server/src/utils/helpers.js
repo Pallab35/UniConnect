@@ -17,10 +17,10 @@ const sendPic = (Model, f, t) => async (req, res) => {
   res.set({ 'Content-Type': d[t], 'Cache-Control': 'public, max-age=86400' }).send(d[f]);
 };
 
-const notify = async (user, from, type, post) => {
+const notify = async (user, from, type, post, extra) => {
   if (String(user) !== String(from)) {
     const { Notification } = require('../models');
-    await Notification.create({ user, from, type, post });
+    await Notification.create({ user, from, type, post, ...extra });
   }
 };
 

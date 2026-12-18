@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Logo } from '../ui/Logo';
 import { Ic } from '../ui/Icon';
+import { GoogleButton } from './GoogleButton';
 import { api } from '../../utils/api';
 
 const FEATS = [
@@ -54,8 +55,7 @@ export function Auth({ onAuth }) {
           </label>
           {err && <p className="err">{err}</p>}
           <button className="primary">{reg ? 'Create account' : 'Log in'}</button>
-          <div className="or">or</div>
-          <button type="button" className="google" disabled title="Google sign-in is coming soon"><b>G</b> Continue with Google</button>
+          <GoogleButton onAuth={onAuth} onError={setErr} />
           <p className="mute swap">{reg ? 'Already have an account? ' : 'New to UniConnect? '}<button type="button" className="link" onClick={() => switchTo(!reg)}>{reg ? 'Log in' : 'Create an account'}</button></p>
         </form>
       </section>

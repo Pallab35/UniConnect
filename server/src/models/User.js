@@ -7,6 +7,7 @@ module.exports = model('User', new Schema({
   username: { type: String, required: true, unique: true, lowercase: true },
   email: { type: String, required: true, unique: true, lowercase: true },
   password: { type: String, required: true },
+  googleId: { type: String, unique: true, sparse: true, select: false },
   role: { type: String, enum: ['student', 'moderator', 'admin'], default: 'student' },
   bio: { type: String, default: '' },
   department: { type: String, default: '' },

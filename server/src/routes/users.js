@@ -15,7 +15,7 @@ router.get(
     const rx = new RegExp(q, "i");
     res.json(
       await User.find({ $or: [{ name: rx }, { username: rx }] })
-        .select("name username department")
+        .select("name username department role hasAvatar avatarV")
         .limit(10),
     );
   }),

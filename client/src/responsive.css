@@ -160,3 +160,28 @@ html[data-theme='dark'] .drop.acct, html[data-theme='dark'] .results {
 html[data-theme] .acct-me:hover, html[data-theme] .acct-item:hover { background: rgba(47, 97, 232, 0.09); }
 html[data-theme='dark'] .acct-me:hover, html[data-theme='dark'] .acct-item:hover { background: rgba(255, 255, 255, 0.08); }
 html[data-theme] .drop.acct { position: fixed; }
+
+/* Search results: one clean row per person */
+html[data-theme] .results { display: block; padding: 6px; border-radius: 18px; align-items: stretch; }
+.sr-head { display: flex; justify-content: space-between; padding: 6px 10px 4px; font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--mute); }
+html[data-theme] .sr-row { display: flex; align-items: center; gap: 12px; width: 100%; margin: 0; padding: 8px 10px; border: 0; border-radius: 12px;
+  background: transparent; box-shadow: none; text-align: left; color: var(--ink); cursor: pointer; min-height: 52px; }
+html[data-theme] .sr-row.on { background: rgba(47, 97, 232, 0.1); }
+html[data-theme='dark'] .sr-row.on { background: rgba(255, 255, 255, 0.08); }
+.sr-row .avatar { flex: none; }
+.sr-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.sr-text b, .sr-text span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sr-text b { font-size: 15px; font-weight: 600; }
+.sr-text span { font-size: 13px; color: var(--mute); }
+.sr-text mark { background: none; color: var(--g-accent-text, var(--brand)); font-weight: 700; }
+.sr-role { flex: none; font-size: 11px; font-weight: 700; text-transform: capitalize; padding: 2px 8px; border-radius: 99px; background: var(--g-tint, var(--soft)); color: var(--g-accent-text, var(--brand)); }
+.sr-empty { padding: 14px 10px 16px; font-size: 14px; color: var(--mute); }
+html[data-theme] .sr-clear { flex: none; display: grid; place-items: center; width: 28px; height: 28px; margin-right: 2px; padding: 0; border: 0; border-radius: 50%;
+  background: var(--g-soft, var(--soft)); box-shadow: none; color: var(--mute); cursor: pointer; }
+.searchbox input[type='search']::-webkit-search-cancel-button { display: none; }
+
+@media (max-width: 760px) {
+  html[data-theme] .results { position: absolute; left: 0; right: 0; max-height: 65vh; }
+  html[data-theme] .sr-row { min-height: 58px; padding: 10px; }
+  .sr-text b { font-size: 16px; }
+}

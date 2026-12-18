@@ -26,7 +26,6 @@ export function Post({ p, me, open, onDelete, showComments = false }) {
     setLiked(d.liked);
   };
 
-  const toggle = () => setShow(!show);
 
   const own = p.author._id === me._id;
   const staff = me.role !== "student";
@@ -73,11 +72,58 @@ export function Post({ p, me, open, onDelete, showComments = false }) {
     setAsk(null);
   };
 
+  const isRepost = p.repostOf && typeof p.repostOf === 'object';
+  const original = isRepost ? p.repostOf : null;
+  const content = (
+    <>
+      {isRepost ? (
+        <div className="reposted-content">
+          <div className="repost-head">
+            <Avatar user={original.author} size={32} />
+            <div>
+              <button className="who" onClick={() => open(original.author.username)}>
+                {original.author.name}
+              </button>
+              <div className="mute">@{original.author.username} · {ago(original.createdAt)}</div>
+            </div>
+          </div>
+          {original.text && <p>{original.text}</p>}
+          {original.hasImage && (
+            <img
+              className="pimg pclick"
+              onClick={() => !showComments && setPop(true)}
+              alt="Post photo"
+              src={`/api/posts/${original._id}/image`}
+            />
+          )}
+        </div>
+      ) : (
+        <>
+          {p.text && <p>{p.text}</p>}
+          {p.hasImage && (
+            <img
+              className="pimg pclick"
+              onClick={() => !showComments && setPop(true)}
+              alt="Post photo"
+              src={`/api/posts/${p._id}/image`}
+            />
+          )}
+        </>
+      )}
+    </>
+  );
+
+  // Comments open in a modal like Lost & Found, except on the single-post page.
+  const modal = useRef(null);
+  const [pop, setPop] = useState(false);
+  useEffect(() => {
+    if (pop && modal.current && !modal.current.open) modal.current.showModal();
+  }, [pop]);
+  const toggle = () => (showComments ? setShow(!show) : setPop(true));
+
   if (gone && !gone.startsWith("Error")) {
     return <article className="card post mute">{gone}</article>;
   }
-  const isRepost = p.repostOf && typeof p.repostOf === 'object';
-  const original = isRepost ? p.repostOf : null;
 
   return (
     <article className="card post">
@@ -121,38 +167,7 @@ export function Post({ p, me, open, onDelete, showComments = false }) {
           </div>
         </div>
       </div>
-      {isRepost ? (
-        <div className="reposted-content">
-          <div className="repost-head">
-            <Avatar user={original.author} size={32} />
-            <div>
-              <button className="who" onClick={() => open(original.author.username)}>
-                {original.author.name}
-              </button>
-              <div className="mute">@{original.author.username} · {ago(original.createdAt)}</div>
-            </div>
-          </div>
-          {original.text && <p>{original.text}</p>}
-          {original.hasImage && (
-            <img
-              className="pimg"
-              alt="Post photo"
-              src={`/api/posts/${original._id}/image`}
-            />
-          )}
-        </div>
-      ) : (
-        <>
-          {p.text && <p>{p.text}</p>}
-          {p.hasImage && (
-            <img
-              className="pimg"
-              alt="Post photo"
-              src={`/api/posts/${p._id}/image`}
-            />
-          )}
-        </>
-      )}
+      {content}
       <div className="actions">
         <button
           className={"act like" + (liked ? " liked" : "")}
@@ -164,10 +179,10 @@ export function Post({ p, me, open, onDelete, showComments = false }) {
           <span className="cnt">{likes}</span>
         </button>
         <button
-          className={"act" + (show ? " open" : "")}
+          className={"act" + (show || pop ? " open" : "")}
           onClick={toggle}
           aria-label={`Comments (${count})`}
-          aria-expanded={show}
+          aria-expanded={show || pop}
         >
           <Ic d={ICON_PATHS.chat} size={18} />
           <span className="cnt">{count}</span>
@@ -184,6 +199,47 @@ export function Post({ p, me, open, onDelete, showComments = false }) {
         {reported && <span className="mute grow-left">Reported</span>}
         {gone && <span className="err grow-left">{gone}</span>}
       </div>
+      {pop && (
+        <dialog
+          ref={modal}
+          className="lf-dialog pd-dialog"
+          aria-label={`Post by ${p.author.name}`}
+          onClose={() => setPop(false)}
+          onClick={(e) => e.target === modal.current && modal.current.close()}
+        >
+          <button className="lf-close" onClick={() => modal.current.close()}>Close</button>
+          <div className="pd-body">
+            <div className="head">
+              <Avatar user={p.author} />
+              <div>
+                <button className="who" onClick={() => { modal.current.close(); open(p.author.username); }}>
+                  {p.author.name}
+                </button>
+                <div className="mute">
+                  @{p.author.username} · {ago(p.createdAt)}
+                  {isRepost && <span> · Reposted from @{original.author.username}</span>}
+                </div>
+              </div>
+            </div>
+            {content}
+            <div className="actions">
+              <button className={"act like" + (liked ? " liked" : "")} onClick={react} aria-label={`Like (${likes})`} aria-pressed={liked}>
+                <Ic d={ICON_PATHS.heart} size={18} fill={liked ? "currentColor" : "none"} />
+                <span className="cnt">{likes}</span>
+              </button>
+              <span className="act open" aria-label={`Comments (${count})`}>
+                <Ic d={ICON_PATHS.chat} size={18} />
+                <span className="cnt">{count}</span>
+              </span>
+              <button className={"act repost" + (reposted ? " reposted" : "")} onClick={reshare} aria-label={`Repost (${reposts})`} aria-pressed={reposted}>
+                <Ic d={ICON_PATHS.repost} size={18} />
+                <span className="cnt">{reposts}</span>
+              </button>
+            </div>
+          </div>
+          <Comments className="lf-comments" title="Comments" url={`/posts/${p._id}/comments`} commentUrl="/posts/comments" me={me} open={open} onCount={setCount} />
+        </dialog>
+      )}
       {show && (
         <Comments className="comments" url={`/posts/${p._id}/comments`} commentUrl="/posts/comments" me={me} open={open} onCount={setCount} />
       )}

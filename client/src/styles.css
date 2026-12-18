@@ -260,3 +260,8 @@ button:disabled{opacity:.5;cursor:default}
 .grow-left{margin-left:auto;font-size:14px}
 .danger-box{border-color:color-mix(in srgb,var(--danger) 40%,transparent);background:color-mix(in srgb,var(--danger) 5%,var(--card))}
 html[data-theme] .pmenu-list button{background:transparent;box-shadow:none;border:0;width:100%}html[data-theme] .pmenu-list button:hover:not(:disabled){background:var(--soft)}
+.pd-dialog{width:min(600px,calc(100vw - 24px))}
+.pd-body{padding:0 20px 8px}.pd-body .head{display:flex;gap:10px;align-items:center;margin-bottom:8px}
+.pd-body .pimg{max-height:60vh;object-fit:contain;background:var(--soft)}
+.pd-body .actions{display:flex;gap:6px;border-top:1px solid var(--line);padding-top:8px}
+.pclick{cursor:zoom-in}

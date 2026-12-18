@@ -74,19 +74,17 @@ export function HelpPage({ me, open, focus }) {
           <h3>Top helpers this week</h3>
           {!data?.top?.length && <p className="mute">No accepted answers yet this week.</p>}
           {data?.top?.map((h, i) => (
-            <button key={h.user._id} className="lf-match" onClick={() => open(h.user.username)}>
-              <span className="row">
-                <Avatar size={32} user={h.user} />
-                <span className="hp-helper">
-                  <b>{h.user.name}</b>
-                  <span className="mute">{h.count} accepted answer{h.count === 1 ? '' : 's'}</span>
-                </span>
+            <button key={h.user._id} className="hp-top" onClick={() => open(h.user.username)}>
+              <Avatar size={36} user={h.user} />
+              <span className="hp-helper">
+                <b>{h.user.name}</b>
+                <span className="mute">{h.count} accepted answer{h.count === 1 ? '' : 's'}</span>
               </span>
-              <span className="tag">#{i + 1}</span>
+              <span className={'hp-rank r' + (i + 1)}>#{i + 1}</span>
             </button>
           ))}
         </div>
-        <div className="card">
+        <div className="card hp-statcard">
           <h3>Your stats</h3>
           <div className="hp-stats">
             {[['Answers given', data?.stats?.given], ['Accepted', data?.stats?.accepted], ['Open requests', data?.stats?.open]].map(([t, n]) => (

@@ -189,8 +189,29 @@ h3.side{font-size:18px;margin:0 0 6px}
 .hp-course.on{background:color-mix(in srgb,var(--brand) 12%,transparent);color:var(--brand);font-weight:600}
 .hp-best{background:color-mix(in srgb,#16a34a 12%,transparent);border-radius:14px;padding:10px 12px;margin-bottom:12px;font-size:14px;white-space:pre-wrap;word-break:break-word}
 .tag.hp-urgent{background:#fdeaea;color:#b42323}
-.hp-helper{display:flex;flex-direction:column}
-.hp-stats{display:flex;justify-content:space-between;gap:8px;margin-top:8px}.hp-stats div{display:flex;flex-direction:column}.hp-stats b{font-size:22px}
+/* Academic Help side cards: work in a narrow side column and full width on phones */
+.hp-top{display:flex;align-items:center;gap:10px;width:100%;min-width:0;text-align:left;border:0;border-top:1px solid var(--line);border-radius:0;background:none;padding:10px 0}
+.hp-top:first-of-type{border-top:0}
+.hp-top .av,.hp-top>img,.hp-top>span:first-child{flex:none}
+.hp-helper{display:flex;flex-direction:column;flex:1;min-width:0}
+.hp-helper b,.hp-helper .mute{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hp-helper .mute{font-size:13px}
+.hp-rank{flex:none;font-size:12px;font-weight:700;border-radius:999px;padding:3px 9px;background:var(--soft);color:var(--mute)}
+.hp-rank.r1{background:color-mix(in srgb,#e8a317 20%,transparent);color:#b77900}
+.hp-rank.r2{background:color-mix(in srgb,#8a94a6 20%,transparent);color:#5c6577}
+.hp-rank.r3{background:color-mix(in srgb,#c46a2b 18%,transparent);color:#a4551e}
+.hp-statcard{container-type:inline-size}
+.hp-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:8px}
+.hp-stats div{display:flex;flex-direction:column;align-items:center;text-align:center;gap:2px;padding:10px 4px;border-radius:12px;background:var(--soft);min-width:0}
+.hp-stats b{font-size:22px;line-height:1.1}
+.hp-stats .mute{font-size:12px;line-height:1.25}
+/* narrow side column: one stat per line, label left and number right */
+@container (max-width:260px){
+  .hp-stats{grid-template-columns:minmax(0,1fr);gap:6px}
+  .hp-stats div{flex-direction:row-reverse;justify-content:space-between;align-items:center;text-align:left;padding:8px 12px}
+  .hp-stats b{font-size:18px}
+  .hp-stats .mute{font-size:13px}
+}
 .post .actions{flex-wrap:wrap}
 .nt-top{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.nt-top h2{font-size:22px;flex:1}
 button:disabled{opacity:.5;cursor:default}

@@ -49,7 +49,8 @@ router.get(
   auth,
   wrap(async (req, res) => {
     const id = req.params.id;
-    if (!mongoose.isValidObjectId(id) || !(await User.exists({ _id: id }))) return res.status(404).json({ error: "User not found" });
+    // Private: only the owner can see their own connections (admins and moderators cannot either).
+    if (String(id) !== String(req.user._id)) return res.status(403).json({ error: "Only you can see your connections" });
     const list = await Connection.find({ status: "accepted", $or: [{ from: id }, { to: id }] })
       .sort("-updatedAt")
       .limit(MAX_PEOPLE)
@@ -73,10 +74,10 @@ router.get(
   
     const seeAll = String(u._id) === String(req.user._id) || req.user.role !== "student";
     const posts = await pop(Post.find({ author: u._id, ...(seeAll ? {} : { flagged: { $ne: true } }) }).sort("-createdAt"));
-    const connectionCount = await Connection.countDocuments({
-      status: "accepted",
-      $or: [{ from: u._id }, { to: u._id }],
-    });
+    const self = String(u._id) === String(req.user._id);
+    const connectionCount = self
+      ? await Connection.countDocuments({ status: "accepted", $or: [{ from: u._id }, { to: u._id }] })
+      : undefined; // the number is private too
     res.json({ user: u, posts: await withCounts(posts), connectionCount });
   }),
 );

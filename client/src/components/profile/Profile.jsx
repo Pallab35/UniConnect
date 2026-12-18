@@ -122,9 +122,11 @@ export function Profile({ username, me, setMe, open, onUser }) {
             <button className="link stat" onClick={() => setList('following')}>
               <b>{u.following.length}</b> Following
             </button>
-            <button className="link stat" onClick={() => setList('connections')}>
-              <b>{d.connectionCount || 0}</b> Connections
-            </button>
+            {self && (
+              <button className="link stat" onClick={() => setList('connections')}>
+                <b>{d.connectionCount || 0}</b> Connections
+              </button>
+            )}
             {u.openToCollab && <span className="collab">Open to collaborate</span>}
           </div>
         </div>

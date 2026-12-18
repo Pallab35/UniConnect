@@ -5,6 +5,7 @@ import { SkRows } from '../ui/Skeleton';
 import { Avatar } from '../ui/Avatar';
 import { Ic, ICON_PATHS } from '../ui/Icon';
 import { SearchBar } from '../search/SearchBar';
+import { useMine } from '../../utils/live';
 
 const I = {
   ...ICON_PATHS,
@@ -92,6 +93,7 @@ export function Notifications({ go, onUnread, setMe, open }) {
   useEffect(() => {
     api('/notifications').then(setNs).catch(() => setNs(false));
   }, []);
+  useMine('notify', () => api('/notifications').then(setNs).catch(() => {}));
 
   useEffect(() => {
     if (ns) onUnread(ns.filter((n) => !n.read).length);

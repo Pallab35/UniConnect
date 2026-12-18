@@ -15,6 +15,15 @@ import { HelpPage } from './components/help/HelpPage';
 import { Chat } from './components/chat/Chat';
 import { LostFound } from './components/lostfound/LostFound';
 import { SkApp, SkAbout } from './components/ui/Skeleton';
+import { useLive, useMine } from './utils/live';
+
+// Keeps the icon counts and my role fresh as things happen (mounted only when logged in).
+function LiveSync({ refresh, setMe }) {
+  useMine('notify', refresh);
+  useMine('me', () => api('/me').then(setMe).catch(() => {}));
+  useLive((d) => ['posts', 'events', 'lostfound', 'help', 'teams'].includes(d.area) && d.method === 'POST', refresh, 800);
+  return null;
+}
 
 export default function App() {
   const [me, setMe] = useState(null);
@@ -46,7 +55,7 @@ export default function App() {
       api('/notifications')
         .then((n) => setUnread(n.filter((x) => !x.read).length))
         .catch(() => {});
-    }, 15000);
+    }, 60000); // backup only: live updates arrive through the socket
     return () => clearInterval(t);
   }, [me]);
 
@@ -83,6 +92,13 @@ export default function App() {
 
   return (
     <>
+      <LiveSync
+        setMe={setMe}
+        refresh={() => {
+          api('/badges').then(setBadges).catch(() => {});
+          api('/notifications').then((n) => setUnread(n.filter((x) => !x.read).length)).catch(() => {});
+        }}
+      />
       <Header
         me={me}
         theme={theme}
@@ -137,7 +153,11 @@ export default function App() {
           {view.t === 'post' && (
             <SinglePost key={view.id} id={view.id} me={me} open={open} back={() => setView({ t: 'notes' })} />
           )}
-              {view.t === 'chat' && <Chat me={me} open={open} />}
+              {view.t === 'chat' && (
+                <div className="ch-panel ch-page">
+                  <Chat me={me} open={open} />
+                </div>
+              )}
             </main>
           </>
         )}

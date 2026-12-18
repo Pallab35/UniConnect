@@ -5,6 +5,7 @@ import { Post } from "./Post";
 import { SkPosts, SkRows } from "../ui/Skeleton";
 import { SearchBar } from "../search/SearchBar";
 import { api, shrink } from "../../utils/api";
+import { useLive } from "../../utils/live";
 
 const PHOTO = "M4 8h3l2-3h6l2 3h3v11H4zM12 16.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z";
 const TEAM = "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8";
@@ -31,9 +32,19 @@ export function Feed({ me, open, go }) {
   const [people, setPeople] = useState(null);
   const [help, setHelp] = useState(null);
   const [followed, setFollowed] = useState({});
+  const [fresh, setFresh] = useState(0); // new posts by others since the feed loaded
+
+  const loadFeed = () => api("/posts/feed").then((l) => { setPosts(l); setFresh(0); }).catch(() => setPosts((p) => p || false));
+  useLive((d) => d.area === "posts" && d.path === "posts" && d.method === "POST" && d.by !== me._id, (_, all) => setFresh((n) => n + all.length));
+  useLive((d) => d.area === "posts" && d.method === "DELETE" && d.id, (_, all) => {
+    const gone = new Set(all.map((d) => d.id));
+    setPosts((l) => l && l.filter((p) => !gone.has(p._id)));
+  });
+  useLive((d) => d.area === "events" || d.area === "teams", () => api("/events").then((l) => setEvents(l.slice(0, 3))).catch(() => {}));
+  useLive((d) => d.area === "help", () => api("/help").then((d) => setHelp((d.items || []).filter((r) => !r.accepted).slice(0, 3))).catch(() => {}));
 
   useEffect(() => {
-    api("/posts/feed").then(setPosts).catch(() => setPosts(false));
+    loadFeed();
     api("/users/" + me.username).then((d) => setStats({ posts: d.posts.length, followers: d.user.followers.length, following: d.user.following.length })).catch(() => {});
     api("/events").then((l) => setEvents(l.slice(0, 3))).catch(() => setEvents([]));
     api("/users/suggestions").then(setPeople).catch(() => setPeople([]));
@@ -180,6 +191,11 @@ export function Feed({ me, open, go }) {
           ))}
         </div>
 
+        {fresh > 0 && (
+          <button className="hf-fresh" onClick={() => { loadFeed(); window.scrollTo({ top: 0, behavior: "smooth" }); }}>
+            {fresh} new post{fresh === 1 ? "" : "s"} · Show
+          </button>
+        )}
         {posts === null && <SkPosts />}
         {posts === false && <p className="err">Could not load the feed.</p>}
         {posts && shown.length === 0 && (

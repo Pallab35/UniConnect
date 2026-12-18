@@ -1,3 +1,4 @@
+import { useLive } from '../../utils/live';
 import { useState, useEffect } from 'react';
 import { api } from '../../utils/api';
 import { ago } from '../../utils/format';
@@ -484,6 +485,11 @@ export function Moderation({ me, open }) {
     load();
     loadInvites();
   }, []);
+  // reports, AI flags, decisions by other staff and invitation answers show up live
+  useLive((d) => ['mod', 'reports', 'admin', 'invites'].includes(d.area) || (d.area === 'posts' && /report|comments$/.test(d.path)), () => {
+    load();
+    loadInvites();
+  }, 800);
 
   const all = items || [];
   const pending = all.filter((it) => !it.reviewed);

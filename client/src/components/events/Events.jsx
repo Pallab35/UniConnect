@@ -1,3 +1,4 @@
+import { useLive } from '../../utils/live';
 import { useState, useEffect, useCallback } from 'react';
 import { Ic } from '../ui/Icon';
 import { EventCard } from './EventCard';
@@ -21,6 +22,7 @@ export function Events({ openEvent }) {
     [q, past]
   );
 
+  useLive((d) => d.area === 'events' || d.area === 'teams', load);
   useEffect(() => {
     setList(null);
     const t = setTimeout(load, 250);

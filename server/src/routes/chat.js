@@ -31,7 +31,7 @@ const accepted = (fn) => mine((req, res, c) =>
 
 router.get('/', wrap(async (req, res) => {
   const uid = req.user._id;
-  const list = await Connection.find({ $or: [{ from: uid }, { to: uid }] }).populate('from to', PUB);
+  const list = await Connection.find({ $or: [{ from: uid }, { to: uid }] }).populate('from to', PUB + ' lastActive');
   const out = await Promise.all(list.filter((c) => c.from && c.to).map(async (c) => {
     const [last, unread] = await Promise.all([
       Message.findOne({ conn: c._id }).sort('-createdAt'),

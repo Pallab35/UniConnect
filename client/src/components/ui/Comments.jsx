@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Avatar } from './Avatar';
 import { SkList } from './Skeleton';
+import { useLive } from '../../utils/live';
 import { api } from '../../utils/api';
 import { ago } from '../../utils/format';
 
@@ -43,6 +44,9 @@ export function Comments({ url, commentUrl, me, open, onCount, title, hint, clas
   useEffect(() => {
     load();
   }, [load]);
+  // live: reload when someone comments here, or reacts to / deletes a comment in this section
+  const [, area, own] = url.split('/');
+  useLive((d) => d.area === area && d.by !== me._id && (d.id === own || d.path.includes('comments/')), load);
 
   const act = async (fn, countChanged) => {
     setErr('');

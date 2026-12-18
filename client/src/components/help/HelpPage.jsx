@@ -1,3 +1,4 @@
+import { useLive } from '../../utils/live';
 import { useState, useEffect, useCallback } from 'react';
 import { SearchBar } from '../search/SearchBar';
 import { SkRows } from '../ui/Skeleton';
@@ -16,6 +17,7 @@ export function HelpPage({ me, open, focus }) {
   const [form, setForm] = useState(false);
 
   const load = useCallback(() => api('/help').then(setData).catch(() => setData((d) => d || false)), []);
+  useLive((d) => d.area === 'help', load);
   useEffect(() => {
     load();
   }, [load]);

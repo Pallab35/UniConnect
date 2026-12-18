@@ -70,3 +70,23 @@
 @keyframes ch-pop { from { opacity: 0; transform: scale(0.9) translateY(10px); } }
 @keyframes ch-pulse { 50% { transform: scale(1.12); } }
 @media (max-width: 520px) { .ch-panel { right: 12px; bottom: 90px; } .ch-fab { right: 14px; bottom: 16px; } }
+
+/* back button in the conversation header */
+.ch-back { flex: none; width: 34px; height: 34px; border: 0; border-radius: 50%; background: rgba(255, 255, 255, 0.2); color: #fff; font-size: 18px; line-height: 1; cursor: pointer; display: grid; place-items: center; }
+.ch-back:hover { background: rgba(255, 255, 255, 0.35); }
+.ch-thead .ch-title b { font-size: 16px; }
+.ch-thead .ch-dot { border-color: #6a5cf6; }
+
+/* "5m" badge for someone active recently, and the status line in the list */
+.ch-ago { position: absolute; right: -4px; bottom: -3px; padding: 0 4px; border-radius: 99px; background: #e7f7ec; color: #198a3c; border: 2px solid var(--bg, #fff); font: 700 9px/13px system-ui, sans-serif; font-style: normal; }
+.ch-seen { display: block; font-size: 11px; color: var(--mute); margin-top: 1px; }
+.ch-seen.on { color: #22a04b; font-weight: 600; }
+
+/* Messages page (not the floating window): a real card that fills the screen,
+   with the header fixed on top and only the messages scrolling */
+.ch-panel.ch-page { position: relative; right: auto; bottom: auto; z-index: auto; width: 100%; max-width: none;
+  height: calc(100vh - 104px); min-height: 420px; animation: none; box-shadow: var(--shadow, 0 4px 18px rgba(20, 30, 70, 0.08)); }
+.ch-page .ch-msgs { background: var(--soft); }
+.ch-page .ch-msg:not(.me) { background: var(--bg); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08); }
+:root[data-theme='dark'] .ch-page .ch-msgs { background: #15161c; }
+@media (max-width: 1024px) { .ch-panel.ch-page { height: calc(100vh - 190px); } }

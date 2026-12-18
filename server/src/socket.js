@@ -3,11 +3,14 @@ const jwt = require('jsonwebtoken');
 const { Server } = require('socket.io');
 const Connection = require('./models/Connection');
 const Message = require('./models/Message');
+const User = require('./models/User');
 
 let io;
 const online = new Map(); // user id -> number of open tabs
 const emit = (userId, event, data) => io?.to(String(userId)).emit(event, data);
 const isOnline = (id) => online.has(String(id));
+const broadcast = (event, data) => io?.emit(event, data);
+const seen = (uid) => User.updateOne({ _id: uid }, { lastActive: new Date() }).catch(() => {});
 const friends = (uid) => Connection.find({ status: 'accepted', $or: [{ from: uid }, { to: uid }] });
 const otherOf = (c, uid) => (String(c.from) === uid ? c.to : c.from);
 
@@ -28,6 +31,7 @@ function install(app) {
       s.join(uid);
       const n = online.get(uid) || 0;
       online.set(uid, n + 1);
+      seen(uid);
       if (n === 0) {
         try {
           const cs = await friends(uid);
@@ -51,8 +55,10 @@ function install(app) {
         const left = (online.get(uid) || 1) - 1;
         if (left > 0) return online.set(uid, left);
         online.delete(uid);
+        const lastActive = new Date();
+        seen(uid);
         try {
-          (await friends(uid)).forEach((c) => emit(otherOf(c, uid), 'presence', { id: uid, online: false }));
+          (await friends(uid)).forEach((c) => emit(otherOf(c, uid), 'presence', { id: uid, online: false, lastActive }));
         } catch {}
       });
     });
@@ -60,4 +66,4 @@ function install(app) {
   };
 }
 
-module.exports = { install, emit, isOnline };
+module.exports = { install, emit, isOnline, broadcast };

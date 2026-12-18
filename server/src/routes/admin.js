@@ -87,6 +87,7 @@ router.post('/admin/users/:id/remove-role', ...admin, wrap(async (req, res) => {
   const was = u.role;
   u.role = 'student';
   await u.save();
+  require('../socket').emit(u._id, 'me', {});
   await RoleInvite.updateMany({ to: u._id, status: 'pending' }, { status: 'cancelled' });
   await notify(u._id, req.user._id, 'roleremoved', undefined, { onComment: was === 'moderator' });
   res.json({ ok: true, user: { _id: u._id, role: u.role } });
@@ -108,6 +109,7 @@ router.post('/invites/:id/:answer(accept|reject)', auth, wrap(async (req, res) =
   if (yes && !(req.user.role === 'admin' && inv.role === 'moderator')) {
     req.user.role = inv.role;
     await req.user.save();
+    require('../socket').emit(req.user._id, 'me', {});
   }
   await Notification.updateMany({ invite: inv._id, user: req.user._id }, { read: true });
   await notify(inv.from, req.user._id, yes ? 'roleaccept' : 'rolereject', undefined, { invite: inv._id });

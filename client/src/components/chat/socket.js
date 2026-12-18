@@ -30,7 +30,9 @@ export function useChats() {
   useSocket('message', load);
   useSocket('seen', load);
   useSocket('delivered', load);
-  useSocket('presence', (d) => setChats((l) => l && l.map((c) => (c.user._id === d.id ? { ...c, online: d.online } : c))));
+  useSocket('presence', (d) =>
+    setChats((l) => l && l.map((c) => (c.user._id === d.id ? { ...c, online: d.online, user: { ...c.user, lastActive: d.lastActive || c.user.lastActive } } : c)))
+  );
   useSocket('connect', load);
   return [chats, load];
 }

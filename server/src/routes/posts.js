@@ -21,6 +21,7 @@ const screen = (Model, doc, withTopics) =>
         Object.assign(set, { flagged: true, autoFlagged: true, flagReason: `${a.verdict}: ${a.reason}`.slice(0, 250), flagScore: a.confidence, flagBy: ai ? 'gemini' : 'rules' });
       }
       if (Object.keys(set).length) await Model.updateOne({ _id: doc._id }, { $set: set });
+      if (set.flagged) require('../socket').broadcast('live', { area: 'mod', id: String(doc._id), path: 'mod/ai', method: 'POST', by: null });
     })
     .catch((e) => console.error('AI screening failed:', e.message));
 

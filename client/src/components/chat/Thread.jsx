@@ -3,6 +3,7 @@ import { api } from '../../utils/api';
 import { getSocket, useSocket } from './socket';
 import { Face } from './Chat';
 import { EMOJIS, prepare, sizeText, ChatImg, FileCard } from './Attach';
+import { activeText } from '../../utils/live';
 import './chat2.css';
 
 // one tick = sent, two grey ticks = delivered, two blue ticks = seen
@@ -107,11 +108,11 @@ export function Thread({ c, open, me, back, close }) {
   return (
     <>
       <div className="ch-head ch-thead">
-        <button className="ch-back" onClick={back}>{'\u2190'} Back</button>
+        <button className="ch-back" aria-label="Back to chats" title="Back to chats" onClick={back}>{'\u2190'}</button>
         <Face user={c.user} online={c.online} size={38} />
         <button className="ch-title ch-grow" onClick={() => open(c.user.username)}>
           <b>{c.user.name}</b>
-          <span>{typing ? 'typing...' : c.online ? 'Active now' : 'Offline'}</span>
+          <span>{typing ? 'typing...' : activeText(c.online, c.user.lastActive)}</span>
         </button>
         {close && <button className="ch-x" aria-label="Close messages" onClick={close}>{'\u00d7'}</button>}
       </div>

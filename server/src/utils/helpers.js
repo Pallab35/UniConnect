@@ -21,6 +21,7 @@ const notify = async (user, from, type, post, extra) => {
   if (String(user) !== String(from)) {
     const { Notification } = require('../models');
     await Notification.create({ user, from, type, post, ...extra });
+    require('../socket').emit(user, 'notify', { type });
   }
 };
 

@@ -4,11 +4,20 @@ import { api } from '../../utils/api';
 import { ago } from '../../utils/format';
 import { useChats } from './socket';
 import { Thread, Ticks } from './Thread';
+import { activeText, activeShort } from '../../utils/live';
 import './chat.css';
 
-export const Face = ({ user, online, size = 44 }) => (
-  <span className="ch-av"><Avatar size={size} user={user} />{online && <i className="ch-dot" aria-label="Active now" />}</span>
-);
+// avatar with a green dot when online, or a small "5m" badge if they were here recently
+export const Face = ({ user, online, size = 44 }) => {
+  const recent = !online && activeShort(user?.lastActive);
+  return (
+    <span className="ch-av">
+      <Avatar size={size} user={user} />
+      {online && <i className="ch-dot" aria-label="Active now" />}
+      {recent && <i className="ch-ago" aria-label={activeText(false, user.lastActive)}>{recent}</i>}
+    </span>
+  );
+};
 
 const preview = (m) =>
   m.text || (m.hasFile ? (m.file.type.startsWith('image/') ? '\u{1F4F7} Photo' : '\u{1F4CE} ' + m.file.name) : '');
@@ -79,6 +88,7 @@ export function Chat({ me, open, close }) {
                   <span className="ch-time">{mine && <Ticks m={c.last} />} {c.last ? ago(c.last.createdAt) : ''}</span>
                 </span>
                 <span className={'ch-prev' + (c.unread ? ' new' : '')}>{c.last ? (mine ? 'You: ' : '') + preview(c.last) : 'Say hello'}</span>
+                <span className={'ch-seen' + (c.online ? ' on' : '')}>{activeText(c.online, c.user.lastActive)}</span>
               </span>
               {c.unread > 0 && <span className="ch-count">{c.unread}</span>}
             </button>

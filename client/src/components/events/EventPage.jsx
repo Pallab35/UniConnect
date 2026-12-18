@@ -1,3 +1,4 @@
+import { useLive } from '../../utils/live';
 import { useState, useEffect, useCallback } from 'react';
 import { Ic } from '../ui/Icon';
 import { Avatar } from '../ui/Avatar';
@@ -14,6 +15,7 @@ export function EventPage({ id, me, open, back }) {
 
   const load = useCallback(() => api('/events/' + id).then(setD).catch(() => setD(false)), [id]);
 
+  useLive((d) => d.area === 'events' || d.area === 'teams', load);
   useEffect(() => {
     load();
   }, [load]);

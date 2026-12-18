@@ -1,3 +1,4 @@
+import { useLive } from '../../utils/live';
 import { useState, useEffect, useCallback } from 'react';
 import { SearchBar } from '../search/SearchBar';
 import { Sk } from '../ui/Skeleton';
@@ -19,6 +20,7 @@ export function LostFound({ me, open, focus }) {
   const [selId, setSelId] = useState(focus || null);
 
   const load = useCallback(() => api('/lostfound').then(setItems).catch(() => setItems(false)), []);
+  useLive((d) => d.area === 'lostfound', load);
   useEffect(() => {
     load();
   }, [load]);

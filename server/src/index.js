@@ -59,6 +59,21 @@ app.post("/api/me/cover", auth, async (req, res) => {
   res.json(u);
 });
 
+// Real time: after any change that succeeds, tell every open app what changed
+// (area + id only, never content) so pages can refresh themselves.
+const QUIET = new Set(["auth", "badges", "chat", "notifications", "me", "photo"]);
+app.use("/api", (req, res, next) => {
+  if (req.method === "GET") return next();
+  res.on("finish", () => {
+    if (res.statusCode >= 400) return;
+    const parts = req.originalUrl.split("?")[0].split("/").filter(Boolean).slice(1); // drop "api"
+    if (!parts.length || QUIET.has(parts[0])) return;
+    const id = parts.find((p) => /^[a-f0-9]{24}$/i.test(p)) || null;
+    require("./socket").broadcast("live", { area: parts[0], id, path: parts.join("/"), method: req.method, by: req.user ? String(req.user._id) : null });
+  });
+  next();
+});
+
 app.use("/api/auth", authRoutes);
 app.use("/api/users", userRoutes);
 app.use("/api/posts", postRoutes);

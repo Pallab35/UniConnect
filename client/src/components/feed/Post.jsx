@@ -4,6 +4,7 @@ import { Ic, ICON_PATHS } from "../ui/Icon";
 import { Comments } from "../ui/Comments";
 import { api } from "../../utils/api";
 import { ago } from "../../utils/format";
+import { useLive } from "../../utils/live";
 
 export function Post({ p, me, open, onDelete, showComments = false }) {
   const [likes, setLikes] = useState(p.likes.length);
@@ -13,6 +14,16 @@ export function Post({ p, me, open, onDelete, showComments = false }) {
   const [reported, setReported] = useState(false);
   const [reposts, setReposts] = useState(p.repostCount || 0);
   const [reposted, setReposted] = useState(p.reposted || false);
+
+  // someone liked, commented or shared this post: refresh the numbers
+  useLive((d) => d.area === "posts" && d.id === p._id && d.method !== "DELETE", () =>
+    api(`/posts/${p._id}`).then((n) => {
+      setLikes(n.likes.length);
+      setLiked(n.likes.includes(me._id));
+      setCount(n.commentCount || 0);
+      setReposts(n.repostCount || 0);
+    }).catch(() => {})
+  );
 
   const reshare = async () => {
     const d = await api(`/posts/${p._id}/repost`, "POST");

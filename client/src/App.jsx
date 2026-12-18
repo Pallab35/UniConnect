@@ -97,7 +97,9 @@ export default function App() {
         open={open}
       />
       <div className="grid" key={visit}>
-        {view.t === 'lost' ? (
+        {view.t === 'mod' && me.role !== 'student' ? (
+          <Moderation me={me} open={open} />
+        ) : view.t === 'lost' ? (
           <LostFound me={me} open={open} focus={view.focus} />
         ) : view.t === 'help' ? (
           <HelpPage key={view.focus || 'all'} me={me} open={open} focus={view.focus} />
@@ -129,11 +131,10 @@ export default function App() {
                   back={() => setView({ t: 'events' })}
                 />
               )}
-              {view.t === 'notes' && <Notifications go={setView} onUnread={setUnread} />}
+              {view.t === 'notes' && <Notifications go={setView} onUnread={setUnread} setMe={setMe} />}
           {view.t === 'post' && (
             <SinglePost key={view.id} id={view.id} me={me} open={open} back={() => setView({ t: 'notes' })} />
           )}
-              {view.t === 'mod' && <Moderation />}
               {view.t === 'chat' && <Chat me={me} open={open} />}
             </main>
           </>

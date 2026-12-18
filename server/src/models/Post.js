@@ -13,6 +13,9 @@ module.exports = model('Post', new Schema({
   flagged: { type: Boolean, default: false },
   autoFlagged: { type: Boolean, default: false }, // hidden by the AI check, waiting for a moderator
   flagReason: { type: String, default: '' },
+  flagScore: { type: Number, default: 0 }, // AI confidence, 0 to 1
+  flagBy: { type: String, default: '' }, // 'gemini' or 'rules'
+  reviewed: { type: Boolean, default: false }, // a moderator approved or removed it
   topics: { type: [String], default: [] }, // Gemini topic tags, used by feed ranking
   repostOf: id('Post'),
   repostedBy: [id('User')],

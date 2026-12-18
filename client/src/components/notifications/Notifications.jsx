@@ -18,7 +18,10 @@ const MSG = {
   helpanswer: 'answered your help request',
   helpreply: 'replied to your answer',
   helpreact: 'reacted to your answer',
-  helpaccept: 'accepted your answer'
+  helpaccept: 'accepted your answer',
+  roleinvite: 'invited you to join the UniConnect team',
+  roleaccept: 'accepted your admin invitation',
+  rolereject: 'declined your admin invitation'
 };
 
 const LOST = ['claim', 'itemcomment', 'itemreply', 'itemreact'];
@@ -33,7 +36,7 @@ const target = (n) => {
   return n.post ? { t: 'post', id: n.post } : null;
 };
 
-export function Notifications({ go, onUnread }) {
+export function Notifications({ go, onUnread, setMe }) {
   const [ns, setNs] = useState(null); // null = loading, false = failed
   const [onlyUnread, setOnlyUnread] = useState(false);
   const [err, setErr] = useState('');
@@ -71,6 +74,17 @@ export function Notifications({ go, onUnread }) {
     }
   };
 
+  // Admin invitation: accept or reject right here.
+  const answer = async (n, yes) => {
+    try {
+      const r = await api(`/invites/${n.invite}/${yes ? 'accept' : 'reject'}`, 'POST');
+      setNs((list) => list.map((x) => (x._id === n._id ? { ...x, read: true, answered: yes ? 'accepted' : 'rejected' } : x)));
+      if (yes && setMe) setMe(r.me);
+    } catch (x) {
+      setErr(x.message);
+    }
+  };
+
   const unread = (ns || []).filter((n) => !n.read).map((n) => n._id);
   const shown = (ns || []).filter((n) => !onlyUnread || !n.read);
 
@@ -99,6 +113,16 @@ export function Notifications({ go, onUnread }) {
             </span>
             {!n.read && <span className="dot" aria-label="Unread" />}
           </button>
+          {n.type === 'roleinvite' && n.invite && (
+            n.answered ? (
+              <span className="mute">{n.answered === 'accepted' ? 'Accepted' : 'Rejected'}</span>
+            ) : (
+              <span className="row nt-invite">
+                <button className="primary" onClick={() => answer(n, true)}>Accept</button>
+                <button onClick={() => answer(n, false)}>Reject</button>
+              </span>
+            )
+          )}
           <button className="link nt-x" aria-label="Remove notification" onClick={() => remove(n._id)}>✕</button>
         </div>
       ))}

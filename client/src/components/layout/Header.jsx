@@ -34,7 +34,6 @@ export function Header({ me, theme, setTheme, view, setView, setMenu, menu, unre
           {tab('help', 'Academic Help', ICON_PATHS.help)}
           <ChatTab me={me} open={open} />
           {tab('notes', 'Alerts', ICON_PATHS.bell)}
-          {me.role !== 'student' && tab('mod', 'Moderate', ICON_PATHS.shield)}
         </nav>
         <div className="menu">
           <button
@@ -62,6 +61,12 @@ export function Header({ me, theme, setTheme, view, setView, setMenu, menu, unre
               <button className="link" onClick={() => { open(me.username); setMenu(false); }}>
                 View profile
               </button>
+              {me.role !== 'student' && (
+                <button className={'link drop-item' + (view.t === 'mod' ? ' on' : '')} onClick={() => go('mod')}>
+                  <Ic d={ICON_PATHS.shield} size={18} />
+                  {me.role === 'admin' ? 'Admin panel' : 'Moderator panel'}
+                </button>
+              )}
               <button className="link danger" onClick={() => { localStorage.removeItem('token'); window.location.reload(); }}>
                 Log out
               </button>

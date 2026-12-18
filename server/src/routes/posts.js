@@ -18,7 +18,7 @@ const screen = (Model, doc, withTopics) =>
       const set = {};
       if (withTopics && a.topics) set.topics = a.topics;
       if (a.verdict !== 'ok' && a.confidence >= FLAG_AT) {
-        Object.assign(set, { flagged: true, autoFlagged: true, flagReason: `${a.verdict}: ${a.reason}`.slice(0, 250) });
+        Object.assign(set, { flagged: true, autoFlagged: true, flagReason: `${a.verdict}: ${a.reason}`.slice(0, 250), flagScore: a.confidence, flagBy: ai ? 'gemini' : 'rules' });
       }
       if (Object.keys(set).length) await Model.updateOne({ _id: doc._id }, { $set: set });
     })
@@ -157,7 +157,7 @@ router.delete('/comments/:cid', auth, wrap(async (req, res) => {
 }));
 
 router.post('/:id/report', auth, wrap(async (req, res) => {
-  await Post.findByIdAndUpdate(req.params.id, { $push: { reports: { by: req.user._id, reason: req.body.reason || '' } } });
+  await Post.findByIdAndUpdate(req.params.id, { $push: { reports: { by: req.user._id, reason: req.body.reason || '' } }, $set: { reviewed: false } });
   res.json({ ok: true });
 }));
 

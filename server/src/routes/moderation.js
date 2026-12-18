@@ -11,17 +11,18 @@ const staff = [auth, role('moderator', 'admin')];
 router.get('/mod/reports', ...staff, wrap(async (req, res) => {
   const [posts, comments] = await Promise.all([
     Post.find({ $or: [{ 'reports.0': { $exists: true } }, { flagged: true }] }).populate('author', AUTHOR).sort('-updatedAt').limit(100),
-    Comment.find({ flagged: true }).populate('author', AUTHOR).sort('-updatedAt').limit(100)
+    Comment.find({ $or: [{ 'reports.0': { $exists: true } }, { flagged: true }] }).populate('author', AUTHOR).sort('-updatedAt').limit(100)
   ]);
   const tag = (kind) => (d) => ({ ...d.toObject(), kind });
   res.json([...posts.map(tag('post')), ...comments.map(tag('comment'))].sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt)));
 }));
 
-// flagged: true hides it; false restores it and clears its reports
+// flagged: true removes (hides) it; false approves it and clears its reports.
+// Either way it counts as reviewed until someone reports it again.
 const setFlag = (Model, clearReports) => wrap(async (req, res) => {
   const set = req.body.flagged
-    ? { flagged: true }
-    : { flagged: false, autoFlagged: false, flagReason: '', ...(clearReports && { reports: [] }) };
+    ? { flagged: true, reviewed: true }
+    : { flagged: false, reviewed: true, autoFlagged: false, flagReason: '', flagScore: 0, flagBy: '', ...(clearReports && { reports: [] }) };
   const d = await Model.findByIdAndUpdate(req.params.id, { $set: set });
   if (!d) return res.sendStatus(404);
   res.json({ ok: true });
@@ -35,6 +36,7 @@ router.post('/reports/post/:id', auth, wrap(async (req, res) => {
   if (!p) return res.sendStatus(404);
   if (!p.reports) p.reports = [];
   p.reports.push({ by: req.user._id, reason: String(reason || '').slice(0, 200), at: new Date() });
+  p.reviewed = false;
   await p.save();
   if (req.user.role !== 'admin' && p.author) {
     await notify(p.author, req.user._id, 'report', p._id);
@@ -48,6 +50,7 @@ router.post('/reports/comment/:id', auth, wrap(async (req, res) => {
   if (!c) return res.sendStatus(404);
   if (!c.reports) c.reports = [];
   c.reports.push({ by: req.user._id, reason: String(reason || '').slice(0, 200), at: new Date() });
+  c.reviewed = false;
   await c.save();
   if (req.user.role !== 'admin' && c.author) {
     await notify(c.author, req.user._id, 'report', c._id);

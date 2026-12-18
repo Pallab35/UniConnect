@@ -6,9 +6,13 @@ module.exports = model('Comment', new Schema({
   post: id('Post'),
   author: id('User'),
   text: { type: String, required: true, maxlength: 500 },
+  reports: [{ by: id('User'), reason: String }],
   flagged: { type: Boolean, default: false },
   autoFlagged: { type: Boolean, default: false },
   flagReason: { type: String, default: '' },
+  flagScore: { type: Number, default: 0 }, // AI confidence, 0 to 1
+  flagBy: { type: String, default: '' }, // 'gemini' or 'rules'
+  reviewed: { type: Boolean, default: false }, // a moderator approved or removed it
   parent: { ...id('Comment'), default: null }, // set on replies
   reactions: [{ _id: false, by: id('User'), emoji: { type: String, enum: ['👍', '❤️', '🙏', '😮'] } }],
 }, { timestamps: true }));

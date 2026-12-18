@@ -1,0 +1,94 @@
+const express = require('express');
+const router = express.Router();
+const { User, Post, Comment, Event, LostItem, HelpRequest, RoleInvite, Notification } = require('../models');
+const { auth, wrap, role, clean } = require('../middleware/auth');
+const { rxEsc, notify } = require('../utils/helpers');
+
+const admin = [auth, role('admin')];
+const CARD = 'name username role department hasAvatar avatarV';
+const WEEK = 7 * 86400000;
+
+// Counts for the admin panel's user stats section.
+router.get('/admin/stats', ...admin, wrap(async (req, res) => {
+  const week = new Date(Date.now() - WEEK);
+  const pendingQ = { $or: [{ 'reports.0': { $exists: true } }, { flagged: true }], reviewed: { $ne: true } };
+  const [roles, newThisWeek, openToCollab, posts, comments, events, lost, help, pendingPosts, pendingComments, invites, recent] = await Promise.all([
+    User.aggregate([{ $group: { _id: '$role', n: { $sum: 1 } } }]),
+    User.countDocuments({ createdAt: { $gte: week } }),
+    User.countDocuments({ openToCollab: true }),
+    Post.countDocuments(),
+    Comment.countDocuments(),
+    Event.countDocuments(),
+    LostItem.countDocuments(),
+    HelpRequest.countDocuments(),
+    Post.countDocuments(pendingQ),
+    Comment.countDocuments(pendingQ),
+    RoleInvite.countDocuments({ status: 'pending' }),
+    User.find().select(CARD + ' createdAt').sort('-createdAt').limit(6)
+  ]);
+  const byRole = { student: 0, moderator: 0, admin: 0 };
+  roles.forEach((r) => { byRole[r._id || 'student'] = r.n; });
+  res.json({
+    users: { total: Object.values(byRole).reduce((a, b) => a + b, 0), ...byRole, newThisWeek, openToCollab },
+    content: { posts, comments, events, lost, help },
+    pendingReview: pendingPosts + pendingComments,
+    pendingInvites: invites,
+    recent
+  });
+}));
+
+// Find people to invite.
+router.get('/admin/users', ...admin, wrap(async (req, res) => {
+  const q = String(req.query.q || '').trim();
+  if (q.length < 2) return res.json([]);
+  const rx = new RegExp(rxEsc(q), 'i');
+  res.json(await User.find({ $or: [{ name: rx }, { username: rx }, { email: rx }] }).select(CARD).limit(10));
+}));
+
+router.get('/admin/invites', ...admin, wrap(async (req, res) => {
+  res.json(await RoleInvite.find().populate('to', CARD).populate('from', 'name username').sort('-createdAt').limit(50));
+}));
+
+router.post('/admin/invites', ...admin, wrap(async (req, res) => {
+  const r = req.body.role === 'moderator' ? 'moderator' : 'admin';
+  const u = await User.findById(req.body.userId).catch(() => null);
+  if (!u) return res.status(404).json({ error: 'User not found' });
+  if (u.role === r) return res.status(400).json({ error: `${u.name} is already ${r === 'admin' ? 'an admin' : 'a moderator'}` });
+  if (await RoleInvite.exists({ to: u._id, status: 'pending' })) {
+    return res.status(409).json({ error: `${u.name} already has a pending invitation` });
+  }
+  const inv = await RoleInvite.create({ from: req.user._id, to: u._id, role: r });
+  await notify(u._id, req.user._id, 'roleinvite', undefined, { invite: inv._id });
+  res.json(await inv.populate('to', CARD));
+}));
+
+router.delete('/admin/invites/:id', ...admin, wrap(async (req, res) => {
+  const inv = await RoleInvite.findOneAndUpdate({ _id: req.params.id, status: 'pending' }, { status: 'cancelled' });
+  if (!inv) return res.status(404).json({ error: 'No pending invitation found' });
+  await Notification.deleteMany({ invite: inv._id, type: 'roleinvite' });
+  res.json({ ok: true });
+}));
+
+// The invited user's side.
+router.get('/invites/mine', auth, wrap(async (req, res) => {
+  res.json(await RoleInvite.find({ to: req.user._id, status: 'pending' }).populate('from', 'name username hasAvatar avatarV').sort('-createdAt'));
+}));
+
+router.post('/invites/:id/:answer(accept|reject)', auth, wrap(async (req, res) => {
+  const inv = await RoleInvite.findOne({ _id: req.params.id, to: req.user._id }).catch(() => null);
+  if (!inv) return res.status(404).json({ error: 'Invitation not found' });
+  if (inv.status !== 'pending') return res.status(400).json({ error: `This invitation was already ${inv.status}` });
+  const yes = req.params.answer === 'accept';
+  inv.status = yes ? 'accepted' : 'rejected';
+  await inv.save();
+  // never demote an admin who accepts a moderator invitation
+  if (yes && !(req.user.role === 'admin' && inv.role === 'moderator')) {
+    req.user.role = inv.role;
+    await req.user.save();
+  }
+  await Notification.updateMany({ invite: inv._id, user: req.user._id }, { read: true });
+  await notify(inv.from, req.user._id, yes ? 'roleaccept' : 'rolereject', undefined, { invite: inv._id });
+  res.json({ invite: inv, me: clean(req.user) });
+}));
+
+module.exports = router;

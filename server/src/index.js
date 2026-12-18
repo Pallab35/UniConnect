@@ -71,6 +71,7 @@ app.use("/api/notifications", notificationRoutes);
 app.use("/api/chat", require("./routes/chat"));
 require("./socket").install(app); // makes app.listen serve Socket.IO too
 app.use("/api", moderationRoutes);
+app.use("/api", require("./routes/admin"));
 
 app.get("/api/search", auth, async (req, res) => {
   const { q, type, limit } = req.query;

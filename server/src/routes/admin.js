@@ -40,10 +40,18 @@ router.get('/admin/stats', ...admin, wrap(async (req, res) => {
 // Find people to invite.
 router.get('/admin/users', ...admin, wrap(async (req, res) => {
   // With no search text, list the newest students so there is always someone to invite.
+  // ?role=student|moderator|admin|all narrows the list (default: students).
   const q = String(req.query.q || '').trim();
-  if (!q) return res.json(await User.find({ role: { $nin: ['admin', 'moderator'] } }).select(CARD).sort('-createdAt').limit(20));
-  const rx = new RegExp(rxEsc(q), 'i');
-  res.json(await User.find({ $or: [{ name: rx }, { username: rx }, { email: rx }] }).select(CARD).limit(20));
+  const r = String(req.query.role || '');
+  const find = {};
+  if (['moderator', 'admin'].includes(r)) find.role = r;
+  else if (r !== 'all') find.role = { $nin: ['admin', 'moderator'] };
+  if (q) {
+    const rx = new RegExp(rxEsc(q), 'i');
+    find.$or = [{ name: rx }, { username: rx }, { email: rx }, { department: rx }];
+    if (!r) delete find.role; // a plain search looks through everyone
+  }
+  res.json(await User.find(find).select(CARD + ' createdAt').sort('-createdAt').limit(30));
 }));
 
 router.get('/admin/invites', ...admin, wrap(async (req, res) => {

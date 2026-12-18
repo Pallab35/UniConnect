@@ -21,6 +21,12 @@ const FILTERS = [
   ['reported', 'User reported', (it) => reportsOf(it) > 0]
 ];
 
+const ROLE_HELP = [
+  ['Student', 'Everyone starts here. Can post, comment, follow, chat, use Events, Lost & Found and Academic Help, and report posts.'],
+  ['Moderator', 'Everything a student can do, plus the Moderator panel: review the queue and approve or remove reported or AI-flagged posts and comments.'],
+  ['Admin', 'Everything a moderator can do, plus User stats and Admin invitations: invite users to become a moderator or admin. A role only changes after the user accepts.']
+];
+
 const GUIDELINES = [
   ['Spam and scams', 'Ads, phishing links, fake giveaways and repeated promotion are removed.'],
   ['Harassment', 'Threats, insults and hate towards anyone are removed.'],
@@ -76,7 +82,14 @@ function Queue({ items, open, reload }) {
   const [filter, setFilter] = useState('all');
   const [done, setDone] = useState(false);
   const [err, setErr] = useState('');
-  const pool = (items || []).filter((it) => !!it.reviewed === done);
+  const [q, setQ] = useState('');
+  const needle = q.trim().toLowerCase();
+  const pool = (items || []).filter(
+    (it) =>
+      !!it.reviewed === done &&
+      (!needle ||
+        [it.text, it.author?.name, it.author?.username, it.flagReason].some((t) => (t || '').toLowerCase().includes(needle)))
+  );
   const shown = pool.filter(FILTERS.find((f) => f[0] === filter)[2]);
 
   const decide = async (it, flagged) => {
@@ -104,6 +117,7 @@ function Queue({ items, open, reload }) {
           ))}
         </div>
       </div>
+      <input className="md-search" placeholder="Search by author, username or text" value={q} onChange={(e) => setQ(e.target.value)} />
       <button className="link md-switch" onClick={() => setDone(!done)}>
         {done ? '← Back to the review queue' : 'Show resolved items →'}
       </button>
@@ -117,6 +131,45 @@ function Queue({ items, open, reload }) {
         <QueueItem key={it.kind + it._id} it={it} open={open} decide={decide} />
       ))}
     </>
+  );
+}
+
+const ROLES = [['all', 'All'], ['student', 'Students'], ['moderator', 'Moderators'], ['admin', 'Admins']];
+
+function UserSearch({ open }) {
+  const [q, setQ] = useState('');
+  const [r, setR] = useState('all');
+  const [list, setList] = useState(null);
+  useEffect(() => {
+    const t = setTimeout(
+      () => api(`/admin/users?role=${r}&q=${encodeURIComponent(q.trim())}`).then(setList).catch(() => setList(false)),
+      q.trim() ? 250 : 0
+    );
+    return () => clearTimeout(t);
+  }, [q, r]);
+  return (
+    <div className="card">
+      <h3 className="side">Find users</h3>
+      <input placeholder="Search by name, username, email or department" value={q} onChange={(e) => setQ(e.target.value)} />
+      <div className="md-filters md-roles">
+        {ROLES.map(([k, t]) => (
+          <button key={k} className={r === k ? 'on' : ''} onClick={() => setR(k)}>{t}</button>
+        ))}
+      </div>
+      {list === null && <SkRows n={2} />}
+      {list === false && <p className="err">Could not load users.</p>}
+      {list && list.length === 0 && <p className="mute">No users found.</p>}
+      {(list || []).map((u) => (
+        <button key={u._id} className="md-user" onClick={() => open(u.username)}>
+          <Avatar size={34} user={u} />
+          <span className="ptext grow">
+            <b>{u.name}</b>
+            <span className="mute">@{u.username}{u.department ? ' · ' + u.department : ''}</span>
+          </span>
+          <span className={'md-role ' + (u.role || 'student')}>{u.role || 'student'}</span>
+        </button>
+      ))}
+    </div>
   );
 }
 
@@ -169,6 +222,7 @@ function Stats({ open }) {
           </div>
         ))}
       </div>
+      <UserSearch open={open} />
       <div className="card">
         <h3 className="side">Newest members</h3>
         {s.recent.map((u) => (
@@ -194,6 +248,7 @@ function Invites({ open, onChange }) {
   const [role, setRole] = useState('admin');
   const [list, setList] = useState(null);
   const [msg, setMsg] = useState(['', '']);
+  const [confirm, setConfirm] = useState(null); // user picked, waiting for "Send invitation"
 
   const load = () => api('/admin/invites').then(setList).catch(() => setList(false));
   useEffect(() => {
@@ -214,6 +269,7 @@ function Invites({ open, onChange }) {
   const send = async (u) => {
     try {
       await api('/admin/invites', 'POST', { userId: u._id, role });
+      setConfirm(null);
       setMsg(['ok', `Invitation sent to ${u.name}. They can accept or reject it from their notifications.`]);
       setQ('');
       setTick((n) => n + 1);
@@ -243,6 +299,16 @@ function Invites({ open, onChange }) {
         </div>
       </div>
       <div className="card">
+        <h3 className="side">How roles work</h3>
+        {ROLE_HELP.map(([t, d]) => (
+          <div key={t} className="md-rolehelp">
+            <span className={'md-role ' + t.toLowerCase()}>{t}</span>
+            <p className="mute">{d}</p>
+          </div>
+        ))}
+      </div>
+      <div className="card">
+        <h3 className="side">Search and invite</h3>
         <div className="row md-invite">
           <input className="grow" placeholder="Search by name, username or email" value={q} onChange={(e) => setQ(e.target.value)} />
           <select value={role} onChange={(e) => setRole(e.target.value)} aria-label="Role to offer">
@@ -251,7 +317,21 @@ function Invites({ open, onChange }) {
           </select>
         </div>
         {msg[1] && <p className={msg[0] === 'err' ? 'err' : 'md-okmsg'}>{msg[1]}</p>}
-        <p className="mute md-hint">{q.trim() ? `Results for "${q.trim()}"` : 'Newest students'}</p>
+        {confirm && (
+          <div className="md-confirm">
+            <b>Invite {confirm.name} as {role === 'admin' ? 'an Admin' : 'a Moderator'}?</b>
+            <p className="mute">{ROLE_HELP.find(([t]) => t.toLowerCase() === role)[1]}</p>
+            <p className="mute">
+              {confirm.name} is now {confirm.role === 'admin' ? 'an admin' : confirm.role === 'moderator' ? 'a moderator' : 'a student'}.
+              They get a notification and their role changes only if they accept.
+            </p>
+            <div className="row">
+              <button className="primary" onClick={() => send(confirm)}>Send invitation</button>
+              <button onClick={() => setConfirm(null)}>Cancel</button>
+            </div>
+          </div>
+        )}
+        <p className="mute md-hint">{q.trim() ? `Results for "${q.trim()}" (all roles)` : 'Newest students. Search to find anyone.'}</p>
         {found.length === 0 && <p className="mute">No users found.</p>}
         {found.map((u) => (
           <div key={u._id} className="md-user">
@@ -264,7 +344,7 @@ function Invites({ open, onChange }) {
             {pendingFor.has(u._id) ? (
               <span className="md-pill med">Invited</span>
             ) : (
-              <button className="primary" disabled={u.role === role} onClick={() => send(u)}>
+              <button className="primary" disabled={u.role === role} onClick={() => { setMsg(['', '']); setConfirm(u); }}>
                 Invite
               </button>
             )}
@@ -361,8 +441,17 @@ export function Moderation({ me, open }) {
             <div className="md-title">
               <div>
                 <h2>Guidelines</h2>
-                <div className="mute">What to approve and what to remove.</div>
+                <div className="mute">Who can do what, and what to approve or remove.</div>
               </div>
+            </div>
+            <div className="card">
+              <h3 className="side">How roles work</h3>
+              {ROLE_HELP.map(([t, d]) => (
+                <div key={t} className="md-rolehelp">
+                  <span className={'md-role ' + t.toLowerCase()}>{t}</span>
+                  <p className="mute">{d}</p>
+                </div>
+              ))}
             </div>
             {GUIDELINES.map(([t, d]) => (
               <div key={t} className="card">

@@ -39,10 +39,11 @@ router.get('/admin/stats', ...admin, wrap(async (req, res) => {
 
 // Find people to invite.
 router.get('/admin/users', ...admin, wrap(async (req, res) => {
+  // With no search text, list the newest students so there is always someone to invite.
   const q = String(req.query.q || '').trim();
-  if (q.length < 2) return res.json([]);
+  if (!q) return res.json(await User.find({ role: { $nin: ['admin', 'moderator'] } }).select(CARD).sort('-createdAt').limit(20));
   const rx = new RegExp(rxEsc(q), 'i');
-  res.json(await User.find({ $or: [{ name: rx }, { username: rx }, { email: rx }] }).select(CARD).limit(10));
+  res.json(await User.find({ $or: [{ name: rx }, { username: rx }, { email: rx }] }).select(CARD).limit(20));
 }));
 
 router.get('/admin/invites', ...admin, wrap(async (req, res) => {

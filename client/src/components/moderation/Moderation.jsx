@@ -200,23 +200,23 @@ function Invites({ open, onChange }) {
     load();
   }, []);
 
+  // empty search lists the newest students; typing searches everyone
+  const [tick, setTick] = useState(0);
   useEffect(() => {
-    if (q.trim().length < 2) {
-      setFound([]);
-      return undefined;
-    }
     const t = setTimeout(
       () => api('/admin/users?q=' + encodeURIComponent(q.trim())).then(setFound).catch(() => setFound([])),
-      250
+      q.trim() ? 250 : 0
     );
     return () => clearTimeout(t);
-  }, [q]);
+  }, [q, tick]);
+  const pendingFor = new Set((list || []).filter((i) => i.status === 'pending' && i.to).map((i) => i.to._id));
 
   const send = async (u) => {
     try {
       await api('/admin/invites', 'POST', { userId: u._id, role });
       setMsg(['ok', `Invitation sent to ${u.name}. They can accept or reject it from their notifications.`]);
       setQ('');
+      setTick((n) => n + 1);
       load();
       onChange();
     } catch (x) {
@@ -251,6 +251,8 @@ function Invites({ open, onChange }) {
           </select>
         </div>
         {msg[1] && <p className={msg[0] === 'err' ? 'err' : 'md-okmsg'}>{msg[1]}</p>}
+        <p className="mute md-hint">{q.trim() ? `Results for "${q.trim()}"` : 'Newest students'}</p>
+        {found.length === 0 && <p className="mute">No users found.</p>}
         {found.map((u) => (
           <div key={u._id} className="md-user">
             <Avatar size={34} user={u} />
@@ -259,9 +261,13 @@ function Invites({ open, onChange }) {
               <span className="mute">@{u.username}{u.department ? ' · ' + u.department : ''}</span>
             </span>
             <span className={'md-role ' + u.role}>{u.role}</span>
-            <button className="primary" disabled={u.role === role} onClick={() => send(u)}>
-              Invite
-            </button>
+            {pendingFor.has(u._id) ? (
+              <span className="md-pill med">Invited</span>
+            ) : (
+              <button className="primary" disabled={u.role === role} onClick={() => send(u)}>
+                Invite
+              </button>
+            )}
           </div>
         ))}
       </div>

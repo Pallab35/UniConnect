@@ -5,10 +5,11 @@ const id = (ref) => ({ type: Schema.Types.ObjectId, ref });
 module.exports = model('Notification', new Schema({
   user: id('User'),
   from: id('User'),
-  type: { type: String, enum: ['follow', 'like', 'comment', 'repost', 'report', 'claim', 'itemcomment', 'itemreply', 'itemreact', 'reply', 'commentreact', 'helpanswer', 'helpreply', 'helpreact', 'helpaccept', 'roleinvite', 'roleaccept', 'rolereject'] },
+  type: { type: String, enum: ['follow', 'like', 'comment', 'repost', 'report', 'claim', 'itemcomment', 'itemreply', 'itemreact', 'reply', 'commentreact', 'helpanswer', 'helpreply', 'helpreact', 'helpaccept', 'roleinvite', 'roleaccept', 'rolereject', 'modapprove', 'modremove'] },
   post: id('Post'),
   item: id('LostItem'),
   help: id('HelpRequest'),
   invite: id('RoleInvite'),
+  onComment: { type: Boolean, default: false }, // moderation notice is about a comment
   read: { type: Boolean, default: false },
 }, { timestamps: true }));

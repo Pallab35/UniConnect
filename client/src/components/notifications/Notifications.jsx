@@ -30,6 +30,7 @@ const HELP = ['helpanswer', 'helpreply', 'helpreact', 'helpaccept'];
 // Where a click on the notification should lead. Older notifications have no
 // saved item or question, so they open the whole section.
 const target = (n) => {
+  if (n.type === 'modremove' || n.type.startsWith('role')) return null;
   if (n.type === 'follow') return n.from && { t: 'profile', username: n.from.username };
   if (LOST.includes(n.type)) return { t: 'lost', focus: n.item };
   if (HELP.includes(n.type)) return { t: 'help', focus: n.help };
@@ -107,7 +108,10 @@ export function Notifications({ go, onUnread, setMe }) {
             <span className="nt-text">
               <span>
                 {/* reports stay anonymous */}
-                {n.type === 'report' ? 'Your post or comment was reported' : <><b>{n.from?.name}</b> {MSG[n.type]}</>}
+                {n.type === 'report' ? 'Your post or comment was reported'
+                  : n.type === 'modapprove' ? `A moderator reviewed your ${n.onComment ? 'comment' : 'post'} and approved it`
+                  : n.type === 'modremove' ? `A moderator removed your ${n.onComment ? 'comment' : 'post'} for breaking the community guidelines`
+                  : <><b>{n.from?.name}</b> {MSG[n.type]}</>}
               </span>
               <span className="mute">{ago(n.createdAt)}</span>
             </span>

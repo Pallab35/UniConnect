@@ -25,6 +25,13 @@ const setFlag = (Model, clearReports) => wrap(async (req, res) => {
     : { flagged: false, reviewed: true, autoFlagged: false, flagReason: '', flagScore: 0, flagBy: '', ...(clearReports && { reports: [] }) };
   const d = await Model.findByIdAndUpdate(req.params.id, { $set: set });
   if (!d) return res.sendStatus(404);
+  // tell the author what the moderator decided (only when it changes something)
+  const was = d.reviewed ? (d.flagged ? 'removed' : 'approved') : null;
+  const now = req.body.flagged ? 'removed' : 'approved';
+  if (d.author && was !== now) {
+    const isPost = Model.modelName === 'Post';
+    await notify(d.author, req.user._id, now === 'removed' ? 'modremove' : 'modapprove', isPost ? d._id : d.post, { onComment: !isPost });
+  }
   res.json({ ok: true });
 });
 router.post('/mod/posts/:id/flag', ...staff, setFlag(Post, true));

@@ -11,6 +11,9 @@ module.exports = model('Post', new Schema({
   likes: [id('User')],
   reports: [{ by: id('User'), reason: String }],
   flagged: { type: Boolean, default: false },
+  autoFlagged: { type: Boolean, default: false }, // hidden by the AI check, waiting for a moderator
+  flagReason: { type: String, default: '' },
+  topics: { type: [String], default: [] }, // Gemini topic tags, used by feed ranking
   repostOf: id('Post'),
   repostedBy: [id('User')],
 }, { timestamps: true }));

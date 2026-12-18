@@ -43,6 +43,7 @@ export function Post({ p, me, open, onDelete, showComments = false }) {
           <div className="mute">
             @{p.author.username} · {ago(p.createdAt)}
             {isRepost && <span> · Reposted from @{original.author.username}</span>}
+            {p.flagged ? <span> · Under review by a moderator</span> : p.why && <span> · {p.why}</span>}
           </div>
         </div>
       </div>

@@ -71,7 +71,8 @@ router.get(
     if (!u) return res.status(404).json({ error: "User not found" });
     const { withCounts, pop } = require("./posts");
   
-    const posts = await pop(Post.find({ author: u._id }).sort("-createdAt"));
+    const seeAll = String(u._id) === String(req.user._id) || req.user.role !== "student";
+    const posts = await pop(Post.find({ author: u._id, ...(seeAll ? {} : { flagged: { $ne: true } }) }).sort("-createdAt"));
     const connectionCount = await Connection.countDocuments({
       status: "accepted",
       $or: [{ from: u._id }, { to: u._id }],

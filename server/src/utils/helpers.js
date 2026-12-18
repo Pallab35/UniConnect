@@ -26,7 +26,7 @@ const notify = async (user, from, type, post, extra) => {
 
 const pop = (q) => q.populate('author', 'name username hasAvatar avatarV').populate({
   path: 'repostOf',
-  select: 'text hasImage image imageType author createdAt',
+  select: 'text hasImage image imageType author createdAt topics',
   populate: { path: 'author', select: 'name username hasAvatar avatarV' }
 });
 

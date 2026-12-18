@@ -84,7 +84,7 @@ app.get("/api/search", auth, async (req, res) => {
     return res.json(users);
   }
   if (type === "posts") {
-    const posts = await Post.find({ text: r, hidden: { $ne: true } })
+    const posts = await Post.find({ text: r, flagged: { $ne: true } })
       .populate("author", PUB)
       .sort({ createdAt: -1 })
       .limit(lim);
@@ -101,7 +101,7 @@ app.get("/api/search", auth, async (req, res) => {
     User.find({ $or: [{ name: r }, { username: r }] })
       .select(PUB)
       .limit(lim),
-    Post.find({ text: r, hidden: { $ne: true } })
+    Post.find({ text: r, flagged: { $ne: true } })
       .populate("author", PUB)
       .sort({ createdAt: -1 })
       .limit(lim),

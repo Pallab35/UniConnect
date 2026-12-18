@@ -3,35 +3,40 @@ import { api } from '../../utils/api';
 import { SkPosts } from '../ui/Skeleton';
 
 export function Moderation() {
-  const [ps, setPs] = useState(null); // null = loading, false = failed
-  const load = () => api('/mod/reports').then(setPs).catch(() => setPs(false));
+  const [items, setItems] = useState(null); // null = loading, false = failed
+  const load = () => api('/mod/reports').then(setItems).catch(() => setItems(false));
 
   useEffect(() => {
     load();
   }, []);
 
-  const flag = async (id, flagged) => {
-    await api(`/mod/posts/${id}/flag`, 'POST', { flagged });
+  const flag = async (it, flagged) => {
+    await api(`/mod/${it.kind}s/${it._id}/flag`, 'POST', { flagged });
     load();
   };
 
   return (
     <>
-      {ps === null && <SkPosts n={2} />}
-      {ps === false && <p className="err">Could not load reports.</p>}
-      {ps && ps.length === 0 && <p className="mute">No reported posts.</p>}
-      {(ps || []).map((p) => (
-        <div key={p._id} className="card">
-          <b>{p.author.name}</b>{' '}
+      {items === null && <SkPosts n={2} />}
+      {items === false && <p className="err">Could not load reports.</p>}
+      {items && items.length === 0 && <p className="mute">Nothing to review.</p>}
+      {(items || []).map((it) => (
+        <div key={it.kind + it._id} className="card">
+          <b>{it.author ? it.author.name : 'Deleted user'}</b>{' '}
           <span className="mute">
-            {p.reports.length} report(s){p.flagged ? ' · hidden' : ''}
+            {it.kind}
+            {it.reports && it.reports.length > 0 ? ` · ${it.reports.length} report(s)` : ''}
+            {it.flagged ? ' · hidden' : ''}
           </span>
-          <p>{p.text}</p>
+          {it.autoFlagged && it.flagReason && <p className="mute">Flagged by AI: {it.flagReason}</p>}
+          <p>{it.text}</p>
           <div className="row">
-            <button className="danger" onClick={() => flag(p._id, true)}>
-              Hide post
-            </button>
-            <button onClick={() => flag(p._id, false)}>Dismiss reports</button>
+            {!it.flagged && (
+              <button className="danger" onClick={() => flag(it, true)}>
+                Hide {it.kind}
+              </button>
+            )}
+            <button onClick={() => flag(it, false)}>{it.flagged ? 'Restore' : 'Dismiss reports'}</button>
           </div>
         </div>
       ))}

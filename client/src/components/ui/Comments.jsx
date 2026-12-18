@@ -71,6 +71,7 @@ export function Comments({ url, commentUrl, me, open, onCount, title, hint, clas
           <button className="who" onClick={() => open(c.author.username)}>{c.author.name}</button>
           <span className="mute"> · {ago(c.createdAt)}</span>
           <div>{c.text}</div>
+          {c.flagged && <div className="mute">Under review by a moderator</div>}
         </div>
         <div className="lf-react">
           {EMOJIS.map((emoji) => {

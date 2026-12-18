@@ -4,6 +4,31 @@ const { Post, Comment, User, Team, Notification } = require('../models');
 const { auth, wrap, clean, role } = require('../middleware/auth');
 const { PUB, pic, notify } = require('../utils/helpers');
 
+// Moderator queue: reported posts plus anything the AI check held back.
+const AUTHOR = 'name username hasAvatar avatarV';
+const staff = [auth, role('moderator', 'admin')];
+
+router.get('/mod/reports', ...staff, wrap(async (req, res) => {
+  const [posts, comments] = await Promise.all([
+    Post.find({ $or: [{ 'reports.0': { $exists: true } }, { flagged: true }] }).populate('author', AUTHOR).sort('-updatedAt').limit(100),
+    Comment.find({ flagged: true }).populate('author', AUTHOR).sort('-updatedAt').limit(100)
+  ]);
+  const tag = (kind) => (d) => ({ ...d.toObject(), kind });
+  res.json([...posts.map(tag('post')), ...comments.map(tag('comment'))].sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt)));
+}));
+
+// flagged: true hides it; false restores it and clears its reports
+const setFlag = (Model, clearReports) => wrap(async (req, res) => {
+  const set = req.body.flagged
+    ? { flagged: true }
+    : { flagged: false, autoFlagged: false, flagReason: '', ...(clearReports && { reports: [] }) };
+  const d = await Model.findByIdAndUpdate(req.params.id, { $set: set });
+  if (!d) return res.sendStatus(404);
+  res.json({ ok: true });
+});
+router.post('/mod/posts/:id/flag', ...staff, setFlag(Post, true));
+router.post('/mod/comments/:id/flag', ...staff, setFlag(Comment, false));
+
 router.post('/reports/post/:id', auth, wrap(async (req, res) => {
   const { reason } = req.body;
   const p = await Post.findById(req.params.id);

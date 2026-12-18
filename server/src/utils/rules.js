@@ -49,7 +49,7 @@ const ruleCheck = (text) => {
   for (const w of low.match(/[a-z0-9']{3,}/g) || []) counts[w] = (counts[w] || 0) + 1;
   if (Object.values(counts).some((n) => n >= 6) || /(.)\1{9,}/.test(t)) hit(0.3, 'repeated text');
 
-  if (score < 0.7) return null;
+  if (score < 0.5) return null; // 0.5+ shows in the queue as "AI matched", 0.7+ is also hidden
   return { verdict: 'spam', confidence: Math.min(0.95, score), reason: `Rule-based check: ${why.join(', ')}` };
 };
 

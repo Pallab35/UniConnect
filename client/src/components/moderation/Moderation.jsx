@@ -8,19 +8,24 @@ import { SkPosts, SkRows } from '../ui/Skeleton';
 import { Avatar } from '../ui/Avatar';
 import { Ic, ICON_PATHS } from '../ui/Icon';
 
-// What kind of problem an item is, from the AI verdict ("spam: ...") or user reports.
+const BAD = ['spam', 'inappropriate'];
+// AI matched: Gemini (or the rule check) thinks it is spam/inappropriate with 50%+ confidence.
+const aiMatched = (it) => BAD.includes(it.aiVerdict) && it.aiScore >= 0.5;
+const pct = (n) => Math.round((n || 0) * 100) + '%';
+
+// What kind of problem an item is, from the AI verdict or user reports.
 const kindOf = (it) => {
-  const v = (it.flagReason || '').split(':')[0];
+  const v = aiMatched(it) ? it.aiVerdict : (it.flagReason || '').split(':')[0];
   if (v === 'spam') return ['Spam', 'high'];
   if (v === 'inappropriate') return ['Inappropriate', 'high'];
   return ['Reported', 'med'];
 };
-const isAi = (it) => !!it.autoFlagged;
+const isAi = (it) => !!it.autoFlagged || aiMatched(it);
 const reportsOf = (it) => (it.reports || []).length;
 
 const FILTERS = [
   ['all', 'All', () => true],
-  ['ai', 'AI flagged', isAi],
+  ['ai', 'AI matched', isAi],
   ['reported', 'User reported', (it) => reportsOf(it) > 0]
 ];
 
@@ -37,7 +42,67 @@ const GUIDELINES = [
   ['When unsure', 'Approve normal student life: questions, memes, complaints and club news are fine.']
 ];
 
-function QueueItem({ it, open, decide }) {
+// The AI result for one item: "AI matched · Spam 92%" with Gemini's reason.
+function AiResult({ it }) {
+  const by = it.aiBy === 'rules' || (!it.aiBy && it.flagBy === 'rules') ? 'Rule check' : 'Gemini';
+  if (aiMatched(it) || it.autoFlagged) {
+    const verdict = it.aiVerdict || (it.flagReason || '').split(':')[0] || 'flagged';
+    const score = it.aiScore || it.flagScore;
+    const reason = it.aiReason || (it.flagReason || '').split(':').slice(1).join(':').trim();
+    return (
+      <div className={'md-ai ' + (it.autoFlagged ? 'hid' : '')}>
+        <span className="md-ai-top">
+          <Ic d={ICON_PATHS.spark} size={14} />
+          <b>AI matched</b>
+          <span className="md-ai-v">{verdict} {score ? pct(score) : ''}</span>
+          <span className="mute">by {by}</span>
+          {it.autoFlagged && !it.reviewed && <span className="md-ai-tag">Hidden from feed</span>}
+        </span>
+        {reason && <span className="md-ai-why">{reason}</span>}
+      </div>
+    );
+  }
+  if (it.aiAt) {
+    return (
+      <div className="md-ai ok">
+        <span className="md-ai-top">
+          <Ic d={ICON_PATHS.check} size={14} />
+          <b>AI: looks fine</b>
+          <span className="mute">by {by}{it.aiVerdict !== 'ok' && it.aiScore ? ` · ${it.aiVerdict} ${pct(it.aiScore)}` : ''}</span>
+        </span>
+        {it.aiReason && <span className="md-ai-why">{it.aiReason}</span>}
+      </div>
+    );
+  }
+  return null;
+}
+
+// Shows whether Gemini is really working, so a missing or broken key is easy to spot.
+function AiStatus({ tick }) {
+  const [s, setS] = useState(null);
+  useEffect(() => {
+    api('/mod/ai-status').then(setS).catch(() => setS(null));
+  }, [tick]);
+  if (!s) return null;
+  const [cls, title, text] = !s.on
+    ? ['off', 'Gemini is off', 'Add GEMINI_API_KEY to server/.env and restart the server. Until then the simple rule check is used.']
+    : s.ok === false
+      ? ['bad', 'Gemini is not working', (s.error || 'Unknown error') + ' The simple rule check is used for now.']
+      : s.ok
+        ? ['good', 'Gemini is active', `Model ${s.model}. New posts, photos and comments are checked automatically.`]
+        : ['', 'Gemini is starting', 'Waiting for the first check.'];
+  return (
+    <div className={'card md-aistat ' + cls}>
+      <span className="md-dot" />
+      <span className="ptext">
+        <b>{title}</b>
+        <span className="mute">{text}</span>
+      </span>
+    </div>
+  );
+}
+
+function QueueItem({ it, open, decide, recheck }) {
   const [label, sev] = kindOf(it);
   const n = reportsOf(it);
   return (
@@ -68,17 +133,14 @@ function QueueItem({ it, open, decide }) {
         </div>
       )}
       {!it.text && !it.hasImage && !it.repostOf && <p className="md-text mute">(no text)</p>}
+      <AiResult it={it} />
       <div className="md-foot">
-        {isAi(it) && (
-          <span className="md-chip" title={it.flagReason}>
-            <Ic d={ICON_PATHS.spark} size={14} />
-            {it.flagBy === 'rules' ? 'Rule check' : 'Gemini'}
-            {it.flagScore ? ` confidence ${Math.round(it.flagScore * 100)}%` : ' flagged'}
-          </span>
-        )}
         {n > 0 && <span className="mute">{n} user report{n === 1 ? '' : 's'}</span>}
         {it.reviewed && <span className="mute">{it.flagged ? 'Removed' : 'Approved'}</span>}
         <span className="grow" />
+        <button className="md-recheck" disabled={it.checking} onClick={() => recheck(it)} title="Run the AI check again">
+          <Ic d={ICON_PATHS.spark} size={14} /> {it.checking ? 'Checking...' : it.aiAt ? 'Re-check' : 'Check with AI'}
+        </button>
         {(!it.reviewed || it.flagged) && (
           <button className="md-ok" onClick={() => decide(it, false)}>
             <Ic d={ICON_PATHS.check} size={14} /> {it.reviewed ? 'Restore' : 'Approve'}
@@ -104,9 +166,24 @@ function Queue({ items, open, reload }) {
     (it) =>
       !!it.reviewed === done &&
       (!needle ||
-        [it.text, it.author?.name, it.author?.username, it.flagReason].some((t) => (t || '').toLowerCase().includes(needle)))
+        [it.text, it.author?.name, it.author?.username, it.flagReason, it.aiReason, it.aiVerdict].some((t) => (t || '').toLowerCase().includes(needle)))
   );
   const shown = pool.filter(FILTERS.find((f) => f[0] === filter)[2]);
+
+  const [checking, setChecking] = useState({});
+  const [tick, setTick] = useState(0);
+  const recheck = async (it) => {
+    setChecking((c) => ({ ...c, [it._id]: true }));
+    try {
+      await api(`/mod/${it.kind}s/${it._id}/ai-check`, 'POST');
+      setErr('');
+    } catch (x) {
+      setErr(x.message);
+    }
+    setChecking((c) => ({ ...c, [it._id]: false }));
+    setTick((t) => t + 1);
+    reload();
+  };
 
   const decide = async (it, flagged) => {
     try {
@@ -123,7 +200,7 @@ function Queue({ items, open, reload }) {
       <div className="md-title">
         <div>
           <h2>{done ? 'Resolved' : 'Review queue'}</h2>
-          <div className="mute">Posts and comments flagged by AI or reported by students.</div>
+          <div className="mute">Posts and comments matched by AI or reported by students.</div>
         </div>
         <div className="md-filters">
           {FILTERS.map(([k, t, f]) => (
@@ -133,6 +210,7 @@ function Queue({ items, open, reload }) {
           ))}
         </div>
       </div>
+      <AiStatus tick={tick + (items ? items.length : 0)} />
       <input className="md-find md-search" type="search" placeholder="Search by author, username or text" value={q} onChange={(e) => setQ(e.target.value)} />
       <button className="link md-switch" onClick={() => setDone(!done)}>
         {done ? '← Back to the review queue' : 'Show resolved items →'}
@@ -144,7 +222,7 @@ function Queue({ items, open, reload }) {
         <div className="card mute">{done ? 'Nothing resolved yet.' : 'Nothing to review. All clear!'}</div>
       )}
       {shown.map((it) => (
-        <QueueItem key={it.kind + it._id} it={it} open={open} decide={decide} />
+        <QueueItem key={it.kind + it._id} it={{ ...it, checking: checking[it._id] }} open={open} decide={decide} recheck={recheck} />
       ))}
     </>
   );
@@ -562,7 +640,7 @@ export function Moderation({ me, open }) {
           {[
             ['Pending', pending.length],
             ['Resolved', resolved.length],
-            ['AI flagged', pending.filter(isAi).length]
+            ['AI matched', pending.filter(isAi).length]
           ].map(([t, n]) => (
             <div key={t} className="md-line">
               <span className="mute">{t}</span>

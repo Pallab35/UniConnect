@@ -3,27 +3,8 @@ const router = express.Router();
 const { Post, Comment } = require('../models');
 const { auth, wrap, clean } = require('../middleware/auth');
 const { pic, PUB, PHOTO_ERR, notify, pop, sendPic, shownTo, noHiddenOriginals } = require('../utils/helpers');
-const { analyze, FLAG_AT } = require('../utils/ai');
-const { ruleCheck } = require('../utils/rules');
+const { screen } = require('../utils/screen');
 const { rank } = require('../utils/rank');
-
-// Runs in the background after a post/comment is saved: stores topic tags and hides
-// anything Gemini (or, failing that, the simple rule check) is confident is spam or
-// inappropriate until a moderator reviews it.
-const screen = (Model, doc, withTopics) =>
-  analyze(doc.text)
-    .then(async (ai) => {
-      const a = ai || ruleCheck(doc.text); // no working Gemini: fall back to the simple rules
-      if (!a) return;
-      const set = {};
-      if (withTopics && a.topics) set.topics = a.topics;
-      if (a.verdict !== 'ok' && a.confidence >= FLAG_AT) {
-        Object.assign(set, { flagged: true, autoFlagged: true, flagReason: `${a.verdict}: ${a.reason}`.slice(0, 250), flagScore: a.confidence, flagBy: ai ? 'gemini' : 'rules' });
-      }
-      if (Object.keys(set).length) await Model.updateOne({ _id: doc._id }, { $set: set });
-      if (set.flagged) require('../socket').broadcast('live', { area: 'mod', id: String(doc._id), path: 'mod/ai', method: 'POST', by: null });
-    })
-    .catch((e) => console.error('AI screening failed:', e.message));
 
 const withCounts = async (list, meId) => {
   const single = !Array.isArray(list);
@@ -160,7 +141,8 @@ router.delete('/comments/:cid', auth, wrap(async (req, res) => {
 }));
 
 router.post('/:id/report', auth, wrap(async (req, res) => {
-  await Post.findByIdAndUpdate(req.params.id, { $push: { reports: { by: req.user._id, reason: req.body.reason || '' } }, $set: { reviewed: false } });
+  const p = await Post.findByIdAndUpdate(req.params.id, { $push: { reports: { by: req.user._id, reason: req.body.reason || '' } }, $set: { reviewed: false } });
+  if (p && !p.aiAt) screen(Post, p, false); // reported but never checked: ask the AI too
   res.json({ ok: true });
 }));
 

@@ -233,6 +233,23 @@ button:disabled{opacity:.5;cursor:default}
 .md-ok,.md-no{display:inline-flex;align-items:center;gap:4px;border:0;font-size:14px;font-weight:600}
 .md-ok{background:color-mix(in srgb,#1f9d55 14%,transparent);color:#1f9d55}
 .md-no{background:color-mix(in srgb,var(--danger) 12%,transparent);color:var(--danger)}
+.md-recheck{display:inline-flex;align-items:center;gap:4px;border:0;font-size:13px;font-weight:600;background:var(--soft);color:var(--mute)}
+.md-recheck:disabled{opacity:.6}
+.md-ai{display:flex;flex-direction:column;gap:4px;margin:10px 0 2px;padding:9px 12px;border-radius:12px;border:1px solid color-mix(in srgb,#e8a317 35%,transparent);background:color-mix(in srgb,#e8a317 10%,transparent);font-size:13px}
+.md-ai.hid{border-color:color-mix(in srgb,var(--danger) 35%,transparent);background:color-mix(in srgb,var(--danger) 8%,transparent)}
+.md-ai.ok{border-color:color-mix(in srgb,#1f9d55 30%,transparent);background:color-mix(in srgb,#1f9d55 8%,transparent)}
+.md-ai-top{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.md-ai-top svg{color:#b77900}.md-ai.hid .md-ai-top svg{color:var(--danger)}.md-ai.ok .md-ai-top svg{color:#1f9d55}
+.md-ai-v{text-transform:capitalize;font-weight:700;border-radius:999px;padding:1px 8px;background:color-mix(in srgb,var(--danger) 14%,transparent);color:var(--danger)}
+.md-ai-tag{margin-left:auto;font-size:12px;font-weight:600;color:var(--danger)}
+.md-ai-why{color:var(--text,inherit);opacity:.85;line-height:1.4}
+.md-aistat{display:flex;align-items:flex-start;gap:10px;padding:12px 14px}
+.md-aistat .ptext{display:flex;flex-direction:column;gap:2px;font-size:13px;min-width:0;overflow-wrap:anywhere}
+.md-aistat .ptext .mute{white-space:normal;overflow:visible;text-overflow:clip}
+.md-dot{flex:none;width:10px;height:10px;border-radius:50%;margin-top:4px;background:var(--mute)}
+.md-aistat.good .md-dot{background:#1f9d55;box-shadow:0 0 0 4px color-mix(in srgb,#1f9d55 20%,transparent)}
+.md-aistat.bad .md-dot{background:var(--danger);box-shadow:0 0 0 4px color-mix(in srgb,var(--danger) 20%,transparent)}
+.md-aistat.off .md-dot{background:#e8a317}
 .md-line{display:flex;justify-content:space-between;align-items:center;padding:6px 0}.md-line b{font-size:18px}
 .md-tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:16px}
 .md-tile{display:flex;flex-direction:column;margin:0;padding:14px 16px;border-radius:20px}.md-tile b{font-size:26px;color:var(--brand)}

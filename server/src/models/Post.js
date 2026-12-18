@@ -16,6 +16,12 @@ module.exports = model('Post', new Schema({
   flagScore: { type: Number, default: 0 }, // AI confidence, 0 to 1
   flagBy: { type: String, default: '' }, // 'gemini' or 'rules'
   reviewed: { type: Boolean, default: false }, // a moderator approved or removed it
+  // latest AI result, kept even when the item is not hidden (shown in the review queue)
+  aiVerdict: { type: String, default: '' }, // 'ok', 'spam' or 'inappropriate'
+  aiScore: { type: Number, default: 0 }, // confidence, 0 to 1
+  aiReason: { type: String, default: '' },
+  aiBy: { type: String, default: '' }, // 'gemini' or 'rules'
+  aiAt: Date,
   topics: { type: [String], default: [] }, // Gemini topic tags, used by feed ranking
   repostOf: id('Post'),
   repostedBy: [id('User')],

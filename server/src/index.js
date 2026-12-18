@@ -1,4 +1,6 @@
-require("dotenv").config();
+// load server/.env no matter which folder the server is started from
+require("dotenv").config({ path: require("path").join(__dirname, "..", ".env") });
+require("dotenv").config(); // also a .env in the folder the server was started from
 const express = require("express");
 const mongoose = require("mongoose");
 const cors = require("cors");
@@ -135,4 +137,8 @@ app.get("/api/photo/:collection/:id", async (req, res) =>
 );
 
 const PORT = process.env.PORT || 5000;
-app.listen(PORT, () => console.log(`API running on: http://localhost:${PORT}`));
+app.listen(PORT, () => {
+  console.log(`API running on: http://localhost:${PORT}`);
+  // prints "[AI] Gemini moderation: ACTIVE / OFF / NOT WORKING", then checks recent unchecked posts
+  require("./utils/ai").startupCheck().then(() => require("./utils/screen").backfill([[Post, true], [Comment, false]])).catch((e) => console.error("[AI]", e.message));
+});

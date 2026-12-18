@@ -3,20 +3,39 @@ const router = express.Router();
 const { Post, Comment, User, Team, Notification } = require('../models');
 const { auth, wrap, clean, role } = require('../middleware/auth');
 const { PUB, pic, notify } = require('../utils/helpers');
+const { screen } = require('../utils/screen');
+const { status: aiStatus, MATCH_AT } = require('../utils/ai');
 
 // Moderator queue: reported posts plus anything the AI check held back.
 const AUTHOR = 'name username hasAvatar avatarV';
 const staff = [auth, role('moderator', 'admin')];
 
+// reported, hidden, or matched by the AI check (spam/inappropriate with at least 50% confidence)
+const IN_QUEUE = () => ({ $or: [{ 'reports.0': { $exists: true } }, { flagged: true }, { aiVerdict: { $in: ['spam', 'inappropriate'] }, aiScore: { $gte: MATCH_AT } }] });
+
 router.get('/mod/reports', ...staff, wrap(async (req, res) => {
   const [posts, comments] = await Promise.all([
-    Post.find({ $or: [{ 'reports.0': { $exists: true } }, { flagged: true }] }).populate('author', AUTHOR)
+    Post.find(IN_QUEUE()).populate('author', AUTHOR)
       .populate({ path: 'repostOf', select: 'text hasImage author', populate: { path: 'author', select: AUTHOR } })
       .sort('-updatedAt').limit(100),
-    Comment.find({ $or: [{ 'reports.0': { $exists: true } }, { flagged: true }] }).populate('author', AUTHOR).sort('-updatedAt').limit(100)
+    Comment.find(IN_QUEUE()).populate('author', AUTHOR).sort('-updatedAt').limit(100)
   ]);
   const tag = (kind) => (d) => ({ ...d.toObject(), kind });
   res.json([...posts.map(tag('post')), ...comments.map(tag('comment'))].sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt)));
+}));
+
+// Is Gemini working? Shown at the top of the review queue.
+router.get('/mod/ai-status', ...staff, (req, res) => res.json(aiStatus));
+
+// "Check with AI" button: runs the AI check again on one post or comment.
+router.post('/mod/:kind/:id/ai-check', ...staff, wrap(async (req, res) => {
+  const Model = req.params.kind === 'posts' ? Post : req.params.kind === 'comments' ? Comment : null;
+  if (!Model) return res.sendStatus(404);
+  const d = await Model.findById(req.params.id).select('+image');
+  if (!d) return res.sendStatus(404);
+  const r = await screen(Model, d, Model === Post);
+  if (!r) return res.status(500).json({ error: 'AI check failed' });
+  res.json({ ...r, ai: aiStatus });
 }));
 
 // flagged: true removes (hides) it; false approves it and clears its reports.
@@ -47,6 +66,7 @@ router.post('/reports/post/:id', auth, wrap(async (req, res) => {
   p.reports.push({ by: req.user._id, reason: String(reason || '').slice(0, 200), at: new Date() });
   p.reviewed = false;
   await p.save();
+  if (!p.aiAt) screen(Post, p, false); // reported but never checked: ask the AI too
   if (req.user.role !== 'admin' && p.author) {
     await notify(p.author, req.user._id, 'report', p._id);
   }
@@ -61,6 +81,7 @@ router.post('/reports/comment/:id', auth, wrap(async (req, res) => {
   c.reports.push({ by: req.user._id, reason: String(reason || '').slice(0, 200), at: new Date() });
   c.reviewed = false;
   await c.save();
+  if (!c.aiAt) screen(Comment, c, false);
   if (req.user.role !== 'admin' && c.author) {
     await notify(c.author, req.user._id, 'report', c._id);
   }

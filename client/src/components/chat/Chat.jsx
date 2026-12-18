@@ -83,7 +83,7 @@ export function Chat({ me, open, close }) {
                 <button key={c._id} className={'ch-story' + (c.online ? ' is-on' : '')} onClick={() => pick(c._id)} title={activeText(c.online, c.user.lastActive)}>
                   <Face user={c.user} online={c.online} size={48} />
                   <span className="ch-sname">{c.user.name.split(' ')[0]}</span>
-                  <span className="ch-swhen">{short(c)}</span>
+                  {!c.online && <span className="ch-swhen">{short(c)}</span>}
                 </button>
               ))}
             </div>
@@ -102,7 +102,6 @@ export function Chat({ me, open, close }) {
                   <span className="ch-time">{mine && <Ticks m={c.last} />} {c.last ? ago(c.last.createdAt) : ''}</span>
                 </span>
                 <span className={'ch-prev' + (c.unread ? ' new' : '')}>{c.last ? (mine ? 'You: ' : '') + preview(c.last) : 'Say hello'}</span>
-                <span className={'ch-seen' + (c.online ? ' on' : '')}>{activeText(c.online, c.user.lastActive)}</span>
               </span>
               {c.unread > 0 && <span className="ch-count">{c.unread}</span>}
             </button>

@@ -26,8 +26,14 @@ const notify = async (user, from, type, post, extra) => {
 
 const pop = (q) => q.populate('author', 'name username hasAvatar avatarV').populate({
   path: 'repostOf',
-  select: 'text hasImage image imageType author createdAt topics',
+  select: 'text hasImage image imageType author createdAt topics flagged',
   populate: { path: 'author', select: 'name username hasAvatar avatarV' }
 });
 
-module.exports = { pic, rxEsc, PUB, PHOTO_ERR, sendPic, notify, pop };
+// A post a moderator removed (flagged and reviewed) is gone for everyone.
+// Posts held by the AI check (flagged, not reviewed yet) stay visible to their author.
+const shownTo = (meId) => ({ $or: [{ flagged: { $ne: true } }, { author: meId, reviewed: { $ne: true } }] });
+// Drops reposts whose original post was hidden or removed.
+const noHiddenOriginals = (posts) => posts.filter((p) => !(p.repostOf && typeof p.repostOf === 'object' && p.repostOf.flagged));
+
+module.exports = { shownTo, noHiddenOriginals, pic, rxEsc, PUB, PHOTO_ERR, sendPic, notify, pop };

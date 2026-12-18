@@ -72,8 +72,9 @@ router.get(
     if (!u) return res.status(404).json({ error: "User not found" });
     const { withCounts, pop } = require("./posts");
   
-    const seeAll = String(u._id) === String(req.user._id) || req.user.role !== "student";
-    const posts = await pop(Post.find({ author: u._id, ...(seeAll ? {} : { flagged: { $ne: true } }) }).sort("-createdAt"));
+    const { shownTo, noHiddenOriginals } = require("../utils/helpers");
+    // removed posts are hidden for everyone, the owner and staff included
+    const posts = noHiddenOriginals(await pop(Post.find({ author: u._id, ...shownTo(req.user._id) }).sort("-createdAt")));
     const self = String(u._id) === String(req.user._id);
     const connectionCount = self
       ? await Connection.countDocuments({ status: "accepted", $or: [{ from: u._id }, { to: u._id }] })

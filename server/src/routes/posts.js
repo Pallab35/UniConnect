@@ -2,7 +2,7 @@ const express = require('express');
 const router = express.Router();
 const { Post, Comment } = require('../models');
 const { auth, wrap, clean } = require('../middleware/auth');
-const { pic, PUB, PHOTO_ERR, notify, pop, sendPic } = require('../utils/helpers');
+const { pic, PUB, PHOTO_ERR, notify, pop, sendPic, shownTo, noHiddenOriginals } = require('../utils/helpers');
 const { analyze, FLAG_AT } = require('../utils/ai');
 const { ruleCheck } = require('../utils/rules');
 const { rank } = require('../utils/rank');
@@ -46,14 +46,14 @@ const withCounts = async (list, meId) => {
 router.get('/feed', auth, wrap(async (req, res) => {
   const me = req.user;
   const follow = [...me.following, me._id];
-  const visible = { $or: [{ flagged: { $ne: true } }, { author: me._id }] }; // you still see your own held posts
+  const visible = shownTo(me._id); // you still see your own posts held by the AI check, but not removed ones
   const since = new Date(Date.now() - 14 * 864e5);
   const [network, discover, liked] = await Promise.all([
     pop(Post.find({ ...visible, author: { $in: follow } }).sort('-createdAt').limit(100)),
     pop(Post.find({ flagged: { $ne: true }, author: { $nin: follow }, createdAt: { $gte: since } }).sort('-createdAt').limit(100)),
     Post.find({ likes: me._id }).sort('-updatedAt').limit(40).select('topics')
   ]);
-  const ranked = rank([...network, ...discover], me, liked);
+  const ranked = rank(noHiddenOriginals([...network, ...discover]), me, liked);
   const out = await withCounts(ranked.map((r) => r.p), me._id);
   out.forEach((o, i) => { o.why = ranked[i].why; });
   res.json(out);
@@ -72,7 +72,10 @@ router.post('/', auth, wrap(async (req, res) => {
 // one post, for opening it from a notification
 router.get('/:id', auth, wrap(async (req, res) => {
   const p = await pop(Post.findById(req.params.id));
-  if (!p || (p.flagged && req.user.role === 'student' && String(p.author && p.author._id) !== String(req.user._id))) return res.sendStatus(404);
+  const mine = p && String(p.author && p.author._id) === String(req.user._id);
+  const staff = req.user.role !== 'student';
+  // removed by a moderator: gone for everyone but staff; held by AI: visible to its author and staff
+  if (!p || (p.flagged && !staff && !(mine && !p.reviewed))) return res.sendStatus(404);
   res.json(await withCounts(p, req.user._id));
 }));
 
@@ -112,8 +115,7 @@ router.post('/:id/repost', auth, wrap(async (req, res) => {
 }));
 
 router.get('/:id/comments', auth, wrap(async (req, res) => {
-  const f = { post: req.params.id };
-  if (req.user.role === 'student') f.$or = [{ flagged: { $ne: true } }, { author: req.user._id }];
+  const f = { post: req.params.id, ...shownTo(req.user._id) };
   res.json(await Comment.find(f).sort('createdAt').populate('author', PUB));
 }));
 

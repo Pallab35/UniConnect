@@ -3,6 +3,7 @@ import { Avatar } from '../ui/Avatar';
 import { Ic } from '../ui/Icon';
 import { Post } from '../feed/Post';
 import { About } from './About';
+import { PeopleList } from './PeopleList';
 import { ConnectButton } from '../chat/ConnectButton';
 import { SkProfile } from '../ui/Skeleton';
 import { api, shrink, list } from '../../utils/api';
@@ -13,6 +14,7 @@ export function Profile({ username, me, setMe, open, onUser }) {
   const [f, setF] = useState({});
   const [perr, setPerr] = useState('');
   const [failed, setFailed] = useState(false);
+  const [list, setList] = useState(null); // 'followers' | 'following' | 'connections'
 
   const load = useCallback(() => api('/users/' + username).then((x) => { setD(x); onUser(x.user); }).catch(() => { setFailed(true); onUser(false); }), [username, onUser]);
 
@@ -114,16 +116,41 @@ export function Profile({ username, me, setMe, open, onUser }) {
             <span>
               <b>{d.posts.length}</b> Posts
             </span>
-            <span>
+            <button className="link stat" onClick={() => setList('followers')}>
               <b>{u.followers.length}</b> Followers
-            </span>
-            <span>
+            </button>
+            <button className="link stat" onClick={() => setList('following')}>
               <b>{u.following.length}</b> Following
-            </span>
+            </button>
+            <button className="link stat" onClick={() => setList('connections')}>
+              <b>{d.connectionCount || 0}</b> Connections
+            </button>
             {u.openToCollab && <span className="collab">Open to collaborate</span>}
           </div>
         </div>
       </div>
+      {list && (
+        <PeopleList
+          key={list + u._id}
+          title={{ followers: 'Followers', following: 'Following', connections: 'Connections' }[list]}
+          url={`/users/${u._id}/${list}`}
+          empty={
+            {
+              followers: 'No followers yet.',
+              following: 'Not following anyone yet.',
+              connections: 'No connections yet.'
+            }[list]
+          }
+          me={me}
+          setMe={setMe}
+          open={(name) => {
+            setList(null);
+            open(name);
+          }}
+          onClose={() => setList(null)}
+          onFollow={load}
+        />
+      )}
       {edit && (
         <div className="card eform">
           <label>

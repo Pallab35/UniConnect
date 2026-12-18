@@ -1,6 +1,8 @@
 const express = require("express");
 const router = express.Router();
+const mongoose = require("mongoose");
 const { User, Post } = require("../models");
+const Connection = require("../models/Connection");
 const { auth, wrap, clean } = require("../middleware/auth");
 const { pic, PUB, PHOTO_ERR, sendPic, notify } = require("../utils/helpers");
 
@@ -19,6 +21,43 @@ router.get(
   }),
 );
 
+const PEOPLE = PUB + " department";
+const MAX_PEOPLE = 200; // newest first; keeps the lists small
+
+const people = async (ids) => {
+  const take = ids.slice(-MAX_PEOPLE).reverse();
+  const users = await User.find({ _id: { $in: take } }).select(PEOPLE);
+  const by = Object.fromEntries(users.map((u) => [String(u._id), u]));
+  return take.map((i) => by[String(i)]).filter(Boolean);
+};
+
+for (const kind of ["followers", "following"]) {
+  router.get(
+    `/:id/${kind}`,
+    auth,
+    wrap(async (req, res) => {
+      if (!mongoose.isValidObjectId(req.params.id)) return res.status(404).json({ error: "User not found" });
+      const u = await User.findById(req.params.id).select(kind);
+      if (!u) return res.status(404).json({ error: "User not found" });
+      res.json(await people(u[kind]));
+    }),
+  );
+}
+
+router.get(
+  "/:id/connections",
+  auth,
+  wrap(async (req, res) => {
+    const id = req.params.id;
+    if (!mongoose.isValidObjectId(id) || !(await User.exists({ _id: id }))) return res.status(404).json({ error: "User not found" });
+    const list = await Connection.find({ status: "accepted", $or: [{ from: id }, { to: id }] })
+      .sort("-updatedAt")
+      .limit(MAX_PEOPLE)
+      .populate("from to", PEOPLE);
+    res.json(list.filter((c) => c.from && c.to).map((c) => (String(c.from._id) === String(id) ? c.to : c.from)));
+  }),
+);
+
 router.get("/:id/avatar", sendPic(User, "avatar", "avatarType"));
 router.get("/:id/cover", sendPic(User, "cover", "coverType"));
 
@@ -33,7 +72,11 @@ router.get(
     const { withCounts, pop } = require("./posts");
   
     const posts = await pop(Post.find({ author: u._id }).sort("-createdAt"));
-    res.json({ user: u, posts: await withCounts(posts) });
+    const connectionCount = await Connection.countDocuments({
+      status: "accepted",
+      $or: [{ from: u._id }, { to: u._id }],
+    });
+    res.json({ user: u, posts: await withCounts(posts), connectionCount });
   }),
 );
 

@@ -1,0 +1,231 @@
+diff --git a/client/src/components/profile/PeopleList.jsx b/client/src/components/profile/PeopleList.jsx
+new file mode 100644
+index 0000000..3a1b6a5
+--- /dev/null
++++ b/client/src/components/profile/PeopleList.jsx
+@@ -0,0 +1,72 @@
++import { useEffect, useRef, useState } from 'react';
++import { Avatar } from '../ui/Avatar';
++import { api } from '../../utils/api';
++
++export function PeopleList({ title, url, empty, me, setMe, open, onClose, onFollow }) {
++  const ref = useRef(null);
++  const [people, setPeople] = useState(null);
++
++  useEffect(() => {
++    if (!ref.current.open) ref.current.showModal();
++  }, []);
++
++  useEffect(() => {
++    api(url).then(setPeople).catch(() => setPeople(false));
++  }, [url]);
++
++  const toggle = async (u) => {
++    try {
++      const r = await api(`/users/${u._id}/follow`, 'POST');
++      setMe({ ...me, following: r.following ? [...me.following, u._id] : me.following.filter((i) => i !== u._id) });
++      onFollow();
++    } catch {
++      /* leave the button as it was */
++    }
++  };
++
++  return (
++    <dialog
++      ref={ref}
++      className="lf-dialog"
++      aria-label={title}
++      onClose={onClose}
++      onClick={(e) => e.target === ref.current && onClose()}
++    >
++      <div className="plist-top">
++        <h2>{title}</h2>
++        <button className="link" onClick={onClose}>
++          Close
++        </button>
++      </div>
++      {people === null && <p className="mute plist-msg">Loading…</p>}
++      {people === false && <p className="err plist-msg">Could not load this list.</p>}
++      {people && people.length === 0 && <p className="mute plist-msg">{empty}</p>}
++      {people && people.length > 0 && (
++        <ul className="plist">
++          {people.map((u) => {
++            const following = me.following.includes(u._id);
++            return (
++              <li key={u._id} className="prow">
++                <button className="prow-who" onClick={() => open(u.username)}>
++                  <Avatar size={40} user={u} />
++                  <span className="ptext">
++                    <b>{u.name}</b>
++                    <span className="mute">
++                      @{u.username}
++                      {u.department && ' · ' + u.department}
++                    </span>
++                  </span>
++                </button>
++                {u._id !== me._id && (
++                  <button className={following ? 'on' : 'primary'} onClick={() => toggle(u)}>
++                    {following ? 'Following' : 'Follow'}
++                  </button>
++                )}
++              </li>
++            );
++          })}
++        </ul>
++      )}
++    </dialog>
++  );
++}
+diff --git a/client/src/components/profile/Profile.jsx b/client/src/components/profile/Profile.jsx
+index 55a2e21..3f394f9 100644
+--- a/client/src/components/profile/Profile.jsx
++++ b/client/src/components/profile/Profile.jsx
+@@ -3,6 +3,7 @@ import { Avatar } from '../ui/Avatar';
+ import { Ic } from '../ui/Icon';
+ import { Post } from '../feed/Post';
+ import { About } from './About';
++import { PeopleList } from './PeopleList';
+ import { ConnectButton } from '../chat/ConnectButton';
+ import { SkProfile } from '../ui/Skeleton';
+ import { api, shrink, list } from '../../utils/api';
+@@ -13,6 +14,7 @@ export function Profile({ username, me, setMe, open, onUser }) {
+   const [f, setF] = useState({});
+   const [perr, setPerr] = useState('');
+   const [failed, setFailed] = useState(false);
++  const [list, setList] = useState(null); // 'followers' | 'following' | 'connections'
+ 
+   const load = useCallback(() => api('/users/' + username).then((x) => { setD(x); onUser(x.user); }).catch(() => { setFailed(true); onUser(false); }), [username, onUser]);
+ 
+@@ -114,16 +116,41 @@ export function Profile({ username, me, setMe, open, onUser }) {
+             <span>
+               <b>{d.posts.length}</b> Posts
+             </span>
+-            <span>
++            <button className="link stat" onClick={() => setList('followers')}>
+               <b>{u.followers.length}</b> Followers
+-            </span>
+-            <span>
++            </button>
++            <button className="link stat" onClick={() => setList('following')}>
+               <b>{u.following.length}</b> Following
+-            </span>
++            </button>
++            <button className="link stat" onClick={() => setList('connections')}>
++              <b>{d.connectionCount || 0}</b> Connections
++            </button>
+             {u.openToCollab && <span className="collab">Open to collaborate</span>}
+           </div>
+         </div>
+       </div>
++      {list && (
++        <PeopleList
++          key={list + u._id}
++          title={{ followers: 'Followers', following: 'Following', connections: 'Connections' }[list]}
++          url={`/users/${u._id}/${list}`}
++          empty={
++            {
++              followers: 'No followers yet.',
++              following: 'Not following anyone yet.',
++              connections: 'No connections yet.'
++            }[list]
++          }
++          me={me}
++          setMe={setMe}
++          open={(name) => {
++            setList(null);
++            open(name);
++          }}
++          onClose={() => setList(null)}
++          onFollow={load}
++        />
++      )}
+       {edit && (
+         <div className="card eform">
+           <label>
+diff --git a/client/src/styles.css b/client/src/styles.css
+index 0347a94..23bd37a 100644
+--- a/client/src/styles.css
++++ b/client/src/styles.css
+@@ -200,3 +200,12 @@ button:disabled{opacity:.5;cursor:default}
+ .nt-open:hover{background:color-mix(in srgb,var(--brand) 8%,transparent)}
+ .nt-text{display:flex;flex:1;flex-direction:column}
+ .nt-x{flex:none}
++
++.pstats button.stat{border:0;padding:0;color:inherit;font-weight:400}.pstats button.stat:hover{color:var(--brand)}
++.plist-top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:18px 20px 8px}.plist-top h2{font-size:22px}
++.plist-msg{padding:8px 20px 24px;margin:0}
++.plist{list-style:none;margin:0;padding:6px 12px 16px}
++.prow{display:flex;align-items:center;gap:10px;padding:4px 0}
++.prow-who{display:flex;flex:1;min-width:0;align-items:center;gap:12px;border:0;border-radius:18px;padding:6px 8px;text-align:left}
++.prow-who:hover{background:color-mix(in srgb,var(--brand) 8%,transparent)}
++.ptext{display:flex;flex-direction:column;min-width:0}.ptext .mute{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+diff --git a/server/src/routes/users.js b/server/src/routes/users.js
+index 3622c3a..1cd2552 100644
+--- a/server/src/routes/users.js
++++ b/server/src/routes/users.js
+@@ -1,6 +1,8 @@
+ const express = require("express");
+ const router = express.Router();
++const mongoose = require("mongoose");
+ const { User, Post } = require("../models");
++const Connection = require("../models/Connection");
+ const { auth, wrap, clean } = require("../middleware/auth");
+ const { pic, PUB, PHOTO_ERR, sendPic, notify } = require("../utils/helpers");
+ 
+@@ -19,6 +21,43 @@ router.get(
+   }),
+ );
+ 
++const PEOPLE = PUB + " department";
++const MAX_PEOPLE = 200; // newest first; keeps the lists small
++
++const people = async (ids) => {
++  const take = ids.slice(-MAX_PEOPLE).reverse();
++  const users = await User.find({ _id: { $in: take } }).select(PEOPLE);
++  const by = Object.fromEntries(users.map((u) => [String(u._id), u]));
++  return take.map((i) => by[String(i)]).filter(Boolean);
++};
++
++for (const kind of ["followers", "following"]) {
++  router.get(
++    `/:id/${kind}`,
++    auth,
++    wrap(async (req, res) => {
++      if (!mongoose.isValidObjectId(req.params.id)) return res.status(404).json({ error: "User not found" });
++      const u = await User.findById(req.params.id).select(kind);
++      if (!u) return res.status(404).json({ error: "User not found" });
++      res.json(await people(u[kind]));
++    }),
++  );
++}
++
++router.get(
++  "/:id/connections",
++  auth,
++  wrap(async (req, res) => {
++    const id = req.params.id;
++    if (!mongoose.isValidObjectId(id) || !(await User.exists({ _id: id }))) return res.status(404).json({ error: "User not found" });
++    const list = await Connection.find({ status: "accepted", $or: [{ from: id }, { to: id }] })
++      .sort("-updatedAt")
++      .limit(MAX_PEOPLE)
++      .populate("from to", PEOPLE);
++    res.json(list.filter((c) => c.from && c.to).map((c) => (String(c.from._id) === String(id) ? c.to : c.from)));
++  }),
++);
++
+ router.get("/:id/avatar", sendPic(User, "avatar", "avatarType"));
+ router.get("/:id/cover", sendPic(User, "cover", "coverType"));
+ 
+@@ -33,7 +72,11 @@ router.get(
+     const { withCounts, pop } = require("./posts");
+   
+     const posts = await pop(Post.find({ author: u._id }).sort("-createdAt"));
+-    res.json({ user: u, posts: await withCounts(posts) });
++    const connectionCount = await Connection.countDocuments({
++      status: "accepted",
++      $or: [{ from: u._id }, { to: u._id }],
++    });
++    res.json({ user: u, posts: await withCounts(posts), connectionCount });
+   }),
+ );
+ 

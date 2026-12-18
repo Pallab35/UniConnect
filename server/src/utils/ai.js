@@ -75,25 +75,30 @@ const explain = (e) => {
   else if (code === 403) hint = 'The key is blocked for the Gemini API. In Google Cloud > APIs & Services > Credentials, allow "Generative Language API" for this key, or create a new key in AI Studio';
   else if (code === 404) hint = `Model "${MODEL()}" was not found. Set GEMINI_MODEL=${FALLBACK_MODEL} in server/.env`;
   else if (code === 429) hint = 'Rate limit or free quota used up. Wait a minute, or check your quota in AI Studio';
-  else if (/fetch failed|ENOTFOUND|ECONNRESET|timed out/i.test(msg)) hint = 'Could not reach Google. Check the internet connection';
+  else if (/timed out/i.test(msg)) hint = `Google did not answer in ${TIMEOUT / 1000}s (twice). Run the PowerShell test to see if this PC reaches Google, or set GEMINI_TIMEOUT_MS=90000 in server/.env`;
+  else if (/fetch failed|ENOTFOUND|ECONNRESET|ETIMEDOUT|ECONNREFUSED|certificate/i.test(msg)) hint = 'Could not reach generativelanguage.googleapis.com. Check the internet, VPN, firewall or antivirus web shield';
   const short = msg.replace(/\s+/g, ' ').slice(0, 220);
   return { code, text: (code ? `HTTP ${code}: ` : '') + short + (hint ? ` -> ${hint}` : '') };
 };
 
-// Some API versions reject responseJsonSchema; then we describe the JSON in the prompt instead.
+// Some API versions reject responseJsonSchema or thinkingConfig; then we drop them and retry.
 let plainJson = false;
+let noThinking = false;
 const JSON_HINT = '\nAnswer only with JSON: {"verdict":"ok|spam|inappropriate","confidence":0-1,"reason":"...","topics":["..."]}';
-const call = (parts) =>
-  withTimeout(
+const TIMEOUT = Number(process.env.GEMINI_TIMEOUT_MS) || 45000; // slow networks and photo posts need time
+const call = (parts) => {
+  const config = { responseMimeType: 'application/json', temperature: 0 };
+  if (!plainJson) config.responseJsonSchema = SCHEMA;
+  if (!noThinking) config.thinkingConfig = { thinkingLevel: 'LOW' }; // a quick yes/no needs little thinking, much faster
+  return withTimeout(
     client().models.generateContent({
       model: MODEL(),
       contents: [{ role: 'user', parts: plainJson ? [{ text: parts[0].text + JSON_HINT }, ...parts.slice(1)] : parts }],
-      config: plainJson
-        ? { responseMimeType: 'application/json', temperature: 0 }
-        : { responseMimeType: 'application/json', responseJsonSchema: SCHEMA, temperature: 0 }
+      config
     }),
-    20000
+    TIMEOUT
   );
+};
 const parse = (txt) => JSON.parse(String(txt || '').replace(/^```(?:json)?\s*|\s*```$/g, ''));
 
 // text: the post or comment text. image (optional): { buf: Buffer, type: 'image/png' }.
@@ -110,7 +115,11 @@ async function analyze(text, image) {
     } catch (e) {
       // retry once: without the JSON schema, or with the always-current model alias
       const { code } = explain(e);
-      if (code === 400 && !plainJson && /responseJsonSchema|response_json_schema|Unknown name|Invalid JSON payload/i.test(e.message)) {
+      if (/timed out/i.test(e.message)) {
+        console.warn(`[AI] Gemini did not answer in ${TIMEOUT / 1000}s, trying once more...`);
+      } else if (code === 400 && !noThinking && /thinking/i.test(e.message)) {
+        noThinking = true;
+      } else if (code === 400 && !plainJson && /responseJsonSchema|response_json_schema|Unknown name|Invalid JSON payload/i.test(e.message)) {
         plainJson = true;
       } else if (code === 404 && MODEL() !== FALLBACK_MODEL) {
         // the configured model name is wrong or retired: use the always-current alias
@@ -140,7 +149,15 @@ async function startupCheck() {
   const k = KEY();
   Object.assign(status, { on: true, ok: null, model: MODEL(), error: '' }); // "checking..." until the test call returns
   console.log(`[AI] Gemini key found (${k.slice(0, 4)}...${k.slice(-4)}, ${k.length} chars). Testing model ${MODEL()}...`);
-  const r = await analyze('Hello everyone, does anyone have notes for the CSE 327 midterm?');
+  let r = null;
+  for (let i = 1; i <= 3 && !r; i++) {
+    r = await analyze('Hello everyone, does anyone have notes for the CSE 327 midterm?');
+    if (!r && i < 3) {
+      Object.assign(status, { ok: null }); // still "Checking..." in the queue
+      console.log(`[AI] Test ${i} of 3 failed, trying again in 5s...`);
+      await new Promise((w) => setTimeout(w, 5000));
+    }
+  }
   if (r) console.log(`[AI] Gemini moderation: ACTIVE (model ${MODEL()}). New posts and comments are checked automatically.`);
   else console.log('[AI] Gemini moderation: NOT WORKING. Using the rule check until it is fixed. Reason:', status.error);
   return status;

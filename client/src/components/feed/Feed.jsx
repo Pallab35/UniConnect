@@ -1,19 +1,44 @@
 import { useState, useEffect } from "react";
 import { Avatar } from "../ui/Avatar";
-import { Ic } from "../ui/Icon";
+import { Ic, ICON_PATHS } from "../ui/Icon";
 import { Post } from "./Post";
-import { SkPosts } from "../ui/Skeleton";
+import { SkPosts, SkRows } from "../ui/Skeleton";
+import { SearchBar } from "../search/SearchBar";
 import { api, shrink } from "../../utils/api";
 
-export function Feed({ me, open }) {
+const PHOTO = "M4 8h3l2-3h6l2 3h3v11H4zM12 16.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z";
+const TEAM = "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8";
+
+const TABS = [
+  ["you", "For you"],
+  ["following", "Following"],
+  ["popular", "Popular"],
+  ["photos", "Photos"]
+];
+
+const MONTH = (d) => new Date(d).toLocaleString(undefined, { month: "short" }).toUpperCase();
+const daysTo = (d) => Math.max(0, Math.round((new Date(d).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / 864e5));
+const hot = (p) => (p.likes?.length || 0) + 2 * (p.repostCount || 0) + (p.commentCount || 0);
+
+export function Feed({ me, open, go }) {
   const [posts, setPosts] = useState(null); // null = loading, false = failed
   const [txt, setTxt] = useState("");
   const [img, setImg] = useState(null);
   const [err, setErr] = useState("");
+  const [tab, setTab] = useState("you");
+  const [stats, setStats] = useState(null);
+  const [events, setEvents] = useState(null);
+  const [people, setPeople] = useState(null);
+  const [help, setHelp] = useState(null);
+  const [followed, setFollowed] = useState({});
 
   useEffect(() => {
     api("/posts/feed").then(setPosts).catch(() => setPosts(false));
-  }, []);
+    api("/users/" + me.username).then((d) => setStats({ posts: d.posts.length, followers: d.user.followers.length, following: d.user.following.length })).catch(() => {});
+    api("/events").then((l) => setEvents(l.slice(0, 3))).catch(() => setEvents([]));
+    api("/users/suggestions").then(setPeople).catch(() => setPeople([]));
+    api("/help").then((d) => setHelp((d.items || []).filter((r) => !r.accepted).slice(0, 3))).catch(() => setHelp([]));
+  }, [me.username]);
 
   const pick = async (e) => {
     const f = e.target.files[0];
@@ -35,68 +60,195 @@ export function Feed({ me, open }) {
       setTxt("");
       setImg(null);
       setErr("");
+      setTab("you");
+      setStats((s) => s && { ...s, posts: s.posts + 1 });
     } catch (x) {
       setErr(x.message);
     }
   };
 
+  const follow = async (u) => {
+    try {
+      const d = await api(`/users/${u._id}/follow`, "POST");
+      setFollowed((f) => ({ ...f, [u._id]: d.following }));
+      setStats((s) => s && { ...s, following: s.following + (d.following ? 1 : -1) });
+    } catch (x) {
+      setErr(x.message);
+    }
+  };
+
+  const mineOrFollowed = (p) => p.author._id === me._id || (me.following || []).some((id) => String(id) === String(p.author._id)) || followed[p.author._id];
+  const list = (posts || []).filter((p) =>
+    tab === "following" ? mineOrFollowed(p) : tab === "photos" ? p.hasImage || p.repostOf?.hasImage : true
+  );
+  const shown = tab === "popular" ? [...list].sort((a, b) => hot(b) - hot(a)) : list;
+  const next = events && events[0];
+
+  const quick = [
+    ["Photo", PHOTO, null],
+    ["Event", ICON_PATHS.cal, "events"],
+    ["Lost & Found", ICON_PATHS.lost, "lost"],
+    ["Ask for help", ICON_PATHS.help, "help"]
+  ];
+
   return (
     <>
-      <div className="card composer col">
-        <div className="crow">
-          <Avatar user={me} />
-          <input
-            maxLength={1000}
-            placeholder="What's on your mind?"
-            value={txt}
-            onChange={(e) => setTxt(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && share()}
-          />
-          <label className="iconbtn" title="Add photo">
-            <Ic size={22}>
-              <path d="M4 8h3l2-3h6l2 3h3v11H4z" />
-              <circle cx="12" cy="13" r="3.5" />
-            </Ic>
-            <input
-              className="sr"
-              type="file"
-              accept="image/*"
-              aria-label="Add photo"
-              onChange={pick}
-            />
-          </label>
-          {(txt.trim() || img) && (
-            <button className="primary" onClick={share}>
-              Post
-            </button>
-          )}
+      <aside className="left">
+        <SearchBar open={open} />
+        <div className="card hf-me">
+          <button className="hf-who" onClick={() => open(me.username)}>
+            <Avatar user={me} size={48} />
+            <span className="ptext">
+              <b>{me.name}</b>
+              <span className="mute">{me.department || "@" + me.username}</span>
+            </span>
+          </button>
+          <div className="hf-stats">
+            {[["Posts", stats?.posts], ["Followers", stats?.followers], ["Following", stats?.following]].map(([t, n]) => (
+              <button key={t} className="hf-stat" onClick={() => open(me.username)}>
+                <b>{n ?? "–"}</b>
+                <span className="mute">{t}</span>
+              </button>
+            ))}
+          </div>
         </div>
-        {img && (
-          <div className="thumb">
-            <img src={img} alt="Selected photo" />
-            <button className="link" onClick={() => setImg(null)}>
-              Remove photo
+        <div className="card hf-nav">
+          {[
+            ["My profile", ICON_PATHS.home, () => open(me.username)],
+            ["Events", ICON_PATHS.cal, () => go("events")],
+            ["Lost & Found", ICON_PATHS.lost, () => go("lost")],
+            ["Academic Help", ICON_PATHS.help, () => go("help")],
+            ["Messages", ICON_PATHS.chat, () => go("chat")]
+          ].map(([t, d, f]) => (
+            <button key={t} className="hf-link" onClick={f}>
+              <Ic d={d} size={20} />
+              {t}
             </button>
+          ))}
+        </div>
+      </aside>
+
+      <main>
+        <div className="card composer col hf-composer">
+          <div className="crow">
+            <Avatar user={me} />
+            <input
+              maxLength={1000}
+              placeholder={`What's on your mind, ${me.name.split(" ")[0]}?`}
+              value={txt}
+              onChange={(e) => setTxt(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && share()}
+            />
+            {(txt.trim() || img) && (
+              <button className="primary" onClick={share}>
+                Post
+              </button>
+            )}
+          </div>
+          {img && (
+            <div className="thumb">
+              <img src={img} alt="Selected photo" />
+              <button className="link" onClick={() => setImg(null)}>
+                Remove photo
+              </button>
+            </div>
+          )}
+          <div className="hf-quick">
+            {quick.map(([t, d, to]) =>
+              to ? (
+                <button key={t} className="hf-chip" onClick={() => go(to)}>
+                  <Ic d={d} size={16} />
+                  {t}
+                </button>
+              ) : (
+                <label key={t} className="hf-chip">
+                  <Ic d={d} size={16} />
+                  {t}
+                  <input className="sr" type="file" accept="image/*" aria-label="Add photo" onChange={pick} />
+                </label>
+              )
+            )}
+          </div>
+          {err && <p className="err">{err}</p>}
+        </div>
+
+        <div className="card hf-tabs" role="tablist">
+          {TABS.map(([k, t]) => (
+            <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>
+              {t}
+            </button>
+          ))}
+        </div>
+
+        {posts === null && <SkPosts />}
+        {posts === false && <p className="err">Could not load the feed.</p>}
+        {posts && shown.length === 0 && (
+          <div className="card hf-empty">
+            <b>{tab === "following" ? "No posts from people you follow yet" : tab === "photos" ? "No photo posts yet" : "Nothing here yet"}</b>
+            <span className="mute">Share the first post or follow someone from People you may know.</span>
           </div>
         )}
-        {err && <p className="err">{err}</p>}
-      </div>
-      {posts === null && <SkPosts />}
-      {posts === false && <p className="err">Could not load the feed.</p>}
-      {posts && posts.length === 0 && (
-        <p className="mute">
-          Nothing here yet. Share the first post or follow someone.
-        </p>
-      )}
-      {(posts || []).map((p) => (
-        <Post
-          key={p._id}
-          p={p}
-          me={me}
-          open={open}
-          onDelete={(id) => setPosts(posts.filter((x) => x._id !== id))}
-        />
-      ))}
+        {shown.map((p) => (
+          <Post key={p._id} p={p} me={me} open={open} onDelete={(id) => setPosts((l) => l.filter((x) => x._id !== id))} />
+        ))}
+      </main>
+
+      <aside className="right">
+        {next && (
+          <div className="card hf-hero">
+            <b>{next.title}</b>
+            <span>{daysTo(next.date) === 0 ? "Today" : `In ${daysTo(next.date)} day${daysTo(next.date) === 1 ? "" : "s"}`}{next.teamCount ? ` · ${next.teamCount} team${next.teamCount === 1 ? "" : "s"} forming` : ""}</span>
+            <button className="hf-cta" onClick={() => go({ t: "event", id: next._id })}>{next.teamCount ? "Find a team" : "View event"}</button>
+          </div>
+        )}
+        <div className="card">
+          <h3>Upcoming events</h3>
+          {events === null && <SkRows n={2} />}
+          {events && events.length === 0 && <p className="mute">No upcoming events.</p>}
+          {(events || []).map((e) => (
+            <button key={e._id} className="hf-ev" onClick={() => go({ t: "event", id: e._id })}>
+              <span className="hf-date">
+                <small>{MONTH(e.date)}</small>
+                {new Date(e.date).getDate()}
+              </span>
+              <span className="ptext">
+                <b>{e.title}</b>
+                <span className="mute">{e.goingCount} going</span>
+              </span>
+            </button>
+          ))}
+        </div>
+        <div className="card">
+          <h3>People you may know</h3>
+          {people === null && <SkRows n={2} />}
+          {people && people.length === 0 && <p className="mute">No suggestions right now.</p>}
+          {(people || []).map((u) => (
+            <div key={u._id} className="hf-person">
+              <button className="hf-who" onClick={() => open(u.username)}>
+                <Avatar user={u} size={38} />
+                <span className="ptext">
+                  <b>{u.name}</b>
+                  <span className="mute">{u.why}</span>
+                </span>
+              </button>
+              <button className={"hf-follow" + (followed[u._id] ? " on" : "")} onClick={() => follow(u)}>
+                {followed[u._id] ? "Following" : "Follow"}
+              </button>
+            </div>
+          ))}
+        </div>
+        <div className="card">
+          <h3>Open help requests</h3>
+          {help === null && <SkRows n={2} />}
+          {help && help.length === 0 && <p className="mute">No open questions. Nice!</p>}
+          {(help || []).map((r) => (
+            <button key={r._id} className="hf-help" onClick={() => go({ t: "help", focus: r._id })}>
+              <span className="hf-bullet" />
+              <span>{r.title}</span>
+            </button>
+          ))}
+        </div>
+      </aside>
     </>
   );
 }

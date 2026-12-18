@@ -59,6 +59,41 @@ router.get(
   }),
 );
 
+// "People you may know" for the home feed: same department, shared skills or
+// interests, and people your follows follow. Excludes you and people you follow.
+router.get(
+  "/suggestions",
+  auth,
+  wrap(async (req, res) => {
+    const me = req.user;
+    const skip = [me._id, ...me.following];
+    const mine = new Set([...(me.skills || []), ...(me.interests || [])].map((x) => x.toLowerCase()));
+    const followed = new Set(me.following.map(String));
+    const pool = await User.find({ _id: { $nin: skip } })
+      .select(PUB + " department skills interests followers")
+      .sort("-createdAt")
+      .limit(200);
+    const out = pool
+      .map((u) => {
+        const shared = [...(u.skills || []), ...(u.interests || [])].filter((x) => mine.has(x.toLowerCase()));
+        const mutual = (u.followers || []).filter((f) => followed.has(String(f))).length;
+        const sameDept = me.department && u.department && me.department.toLowerCase() === u.department.toLowerCase();
+        const score = shared.length * 3 + mutual * 2 + (sameDept ? 2 : 0);
+        const why = shared.length
+          ? `Shares ${shared.slice(0, 2).join(", ")}`
+          : mutual
+            ? `${mutual} mutual connection${mutual === 1 ? "" : "s"}`
+            : sameDept
+              ? `Also in ${u.department}`
+              : "New on UniConnect";
+        return { _id: u._id, name: u.name, username: u.username, hasAvatar: u.hasAvatar, avatarV: u.avatarV, why, score };
+      })
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 4);
+    res.json(out);
+  }),
+);
+
 router.get("/:id/avatar", sendPic(User, "avatar", "avatarType"));
 router.get("/:id/cover", sendPic(User, "cover", "coverType"));
 

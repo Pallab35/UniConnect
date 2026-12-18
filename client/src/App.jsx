@@ -99,6 +99,8 @@ export default function App() {
       <div className="grid" key={visit}>
         {view.t === 'mod' && me.role !== 'student' ? (
           <Moderation me={me} open={open} />
+        ) : view.t === 'feed' ? (
+          <Feed me={me} open={open} go={(to) => setView(typeof to === 'string' ? { t: to } : to)} />
         ) : view.t === 'notes' ? (
           <Notifications go={setView} onUnread={setUnread} setMe={setMe} open={open} />
         ) : view.t === 'lost' ? (
@@ -112,7 +114,6 @@ export default function App() {
               {view.t === 'profile' && (prof ? <About u={prof} /> : prof === null && <SkAbout />)}
             </aside>
             <main>
-              {view.t === 'feed' && <Feed me={me} open={open} />}
               {view.t === 'profile' && (
                 <Profile
                   key={view.username}

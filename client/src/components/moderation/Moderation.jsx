@@ -257,13 +257,58 @@ function Stats({ open }) {
 
 const STATUS = { pending: ['Waiting', 'med'], accepted: ['Accepted', 'low'], rejected: ['Rejected', 'high'], cancelled: ['Cancelled', ''] };
 
-function Invites({ open, onChange }) {
+function Invites({ open, onChange, me }) {
   const [q, setQ] = useState('');
   const [found, setFound] = useState([]);
   const [role, setRole] = useState('admin');
   const [list, setList] = useState(null);
   const [msg, setMsg] = useState(['', '']);
   const [confirm, setConfirm] = useState(null); // user picked, waiting for "Send invitation"
+  const [demote, setDemote] = useState(null); // staff member picked, waiting for "Remove role"
+  const [team, setTeam] = useState([]);
+  const loadTeam = () =>
+    Promise.all([api('/admin/users?role=admin'), api('/admin/users?role=moderator')])
+      .then(([a, m]) => setTeam([...a, ...m]))
+      .catch(() => setTeam([]));
+  useEffect(() => {
+    loadTeam();
+  }, []);
+
+  const removeRole = async (u) => {
+    try {
+      await api(`/admin/users/${u._id}/remove-role`, 'POST');
+      setDemote(null);
+      setMsg(['ok', `${u.name} is now a student.`]);
+      setTick((n) => n + 1);
+      loadTeam();
+      onChange();
+    } catch (x) {
+      setMsg(['err', x.message]);
+    }
+  };
+
+  const staffRow = (u, where) =>
+    u._id === me._id ? (
+      <span className="mute">You</span>
+    ) : (
+      <button className="link danger" onClick={() => { setMsg(['', '']); setConfirm(null); setDemote({ ...u, where }); }}>
+        Remove role
+      </button>
+    );
+
+  const demoteBox = (where) => demote && demote.where === where && (
+    <div className="md-confirm danger-box">
+      <b>Remove {demote.name}'s {demote.role} role?</b>
+      <p className="mute">
+        They go back to being a student straight away and lose access to the {demote.role === 'admin' ? 'Admin' : 'Moderator'} panel.
+        They get a notification. You can invite them again later.
+      </p>
+      <div className="row">
+        <button className="md-no" onClick={() => removeRole(demote)}>Remove role</button>
+        <button onClick={() => setDemote(null)}>Cancel</button>
+      </div>
+    </div>
+  );
 
   const load = () => api('/admin/invites').then(setList).catch(() => setList(false));
   useEffect(() => {
@@ -352,6 +397,7 @@ function Invites({ open, onChange }) {
             </div>
           </div>
         )}
+        {demoteBox('search')}
         <p className="mute md-hint">{q.trim() ? `Results for "${q.trim()}" (all roles)` : 'Newest students. Search to find anyone.'}</p>
         {found.length === 0 && <p className="mute">No users found.</p>}
         {found.map((u) => (
@@ -362,6 +408,7 @@ function Invites({ open, onChange }) {
               <span className="mute">@{u.username}{u.department ? ' · ' + u.department : ''}</span>
             </span>
             <span className={'md-role ' + u.role}>{u.role}</span>
+            {['admin', 'moderator'].includes(u.role) && staffRow(u, 'search')}
             {pendingFor.has(u._id) ? (
               <span className="md-pill med">Invited</span>
             ) : (
@@ -369,6 +416,25 @@ function Invites({ open, onChange }) {
                 Invite
               </button>
             )}
+          </div>
+        ))}
+      </div>
+      <div className="card">
+        <h3 className="side">Current team</h3>
+        <p className="mute md-hint">Admins and moderators. Remove a role to make someone a student again.</p>
+        {demoteBox('team')}
+        {team.length === 0 && <p className="mute">No admins or moderators found.</p>}
+        {team.map((u) => (
+          <div key={u._id} className="md-user">
+            <button className="md-who grow" onClick={() => open(u.username)}>
+              <Avatar size={34} user={u} />
+              <span className="ptext">
+                <b>{u.name}</b>
+                <span className="mute">@{u.username}</span>
+              </span>
+            </button>
+            <span className={'md-role ' + u.role}>{u.role}</span>
+            {staffRow(u, 'team')}
           </div>
         ))}
       </div>
@@ -456,7 +522,7 @@ export function Moderation({ me, open }) {
       <main>
         {sec === 'queue' && <Queue items={items} open={open} reload={load} />}
         {sec === 'stats' && isAdmin && <Stats open={open} />}
-        {sec === 'invites' && isAdmin && <Invites open={open} onChange={loadInvites} />}
+        {sec === 'invites' && isAdmin && <Invites open={open} onChange={loadInvites} me={me} />}
         {sec === 'rules' && (
           <>
             <div className="md-title">

@@ -251,3 +251,12 @@ button:disabled{opacity:.5;cursor:default}
 .md-find{display:block;width:100%;box-sizing:border-box;min-width:0;margin:4px 0 0}
 .md-roles{display:flex;align-items:center;gap:6px}.md-roles .mute{margin-right:4px}
 .md-img{margin:12px 0 0;max-height:420px}.md-repost{border:1px solid var(--line);border-radius:16px;padding:10px 12px;margin-top:12px}.md-item .md-foot{margin-top:12px}
+.post .head{position:relative}
+.pmenu{position:absolute;top:-4px;right:-8px}
+.pmenu-btn{border:0;padding:6px;border-radius:50%;color:var(--mute);line-height:0}.pmenu-btn:hover{background:var(--soft);color:var(--ink)}
+.pmenu-list{position:absolute;right:0;top:36px;z-index:20;display:flex;flex-direction:column;min-width:210px;padding:6px;margin:0;border-radius:16px}
+.pmenu-list button{border:0;border-radius:10px;text-align:left;padding:9px 12px;font-size:14px}.pmenu-list button:hover:not(:disabled){background:var(--soft)}
+.pmenu-list button:disabled{opacity:.5;cursor:default}
+.grow-left{margin-left:auto;font-size:14px}
+.danger-box{border-color:color-mix(in srgb,var(--danger) 40%,transparent);background:color-mix(in srgb,var(--danger) 5%,var(--card))}
+html[data-theme] .pmenu-list button{background:transparent;box-shadow:none;border:0;width:100%}html[data-theme] .pmenu-list button:hover:not(:disabled){background:var(--soft)}

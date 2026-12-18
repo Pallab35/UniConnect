@@ -110,6 +110,7 @@ export function Notifications({ go, onUnread, setMe }) {
                 {/* reports stay anonymous */}
                 {n.type === 'report' ? 'Your post or comment was reported'
                   : n.type === 'modapprove' ? `A moderator reviewed your ${n.onComment ? 'comment' : 'post'} and approved it`
+                  : n.type === 'roleremoved' ? `Your ${n.onComment ? 'moderator' : 'admin'} role was removed. You are now a student.`
                   : n.type === 'modremove' ? `A moderator removed your ${n.onComment ? 'comment' : 'post'} for breaking the community guidelines`
                   : <><b>{n.from?.name}</b> {MSG[n.type]}</>}
               </span>

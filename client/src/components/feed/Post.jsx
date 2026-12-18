@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Avatar } from "../ui/Avatar";
 import { Ic, ICON_PATHS } from "../ui/Icon";
 import { Comments } from "../ui/Comments";
@@ -28,13 +28,87 @@ export function Post({ p, me, open, onDelete, showComments = false }) {
 
   const toggle = () => setShow(!show);
 
-  const mine = p.author._id === me._id || me.role !== "student";
+  const own = p.author._id === me._id;
+  const staff = me.role !== "student";
+  const [menu, setMenu] = useState(false);
+  const [ask, setAsk] = useState(null); // 'delete' | 'remove' while waiting for a second click
+  const [gone, setGone] = useState("");
+  const box = useRef(null);
+
+  // close the ⋯ menu on an outside click or Escape
+  useEffect(() => {
+    if (!menu) return undefined;
+    const off = (e) => {
+      if (e.type === "keydown" ? e.key === "Escape" : !box.current?.contains(e.target)) {
+        setMenu(false);
+        setAsk(null);
+      }
+    };
+    document.addEventListener("mousedown", off);
+    document.addEventListener("keydown", off);
+    return () => {
+      document.removeEventListener("mousedown", off);
+      document.removeEventListener("keydown", off);
+    };
+  }, [menu]);
+
+  const run = async (what) => {
+    if (ask !== what) return setAsk(what); // first click asks, second click does it
+    try {
+      if (what === "delete") {
+        await api("/posts/" + p._id, "DELETE");
+        onDelete(p._id);
+      } else if (what === "remove") {
+        // moderation remove: hidden for everyone, author notified, can be restored from Resolved
+        await api(`/mod/posts/${p._id}/flag`, "POST", { flagged: true });
+        setGone("Removed by moderation. You can restore it from the review panel.");
+      } else if (what === "report") {
+        await api(`/posts/${p._id}/report`, "POST", {});
+        setReported(true);
+      }
+    } catch (x) {
+      setGone("Error: " + x.message);
+    }
+    setMenu(false);
+    setAsk(null);
+  };
+
+  if (gone && !gone.startsWith("Error")) {
+    return <article className="card post mute">{gone}</article>;
+  }
   const isRepost = p.repostOf && typeof p.repostOf === 'object';
   const original = isRepost ? p.repostOf : null;
 
   return (
     <article className="card post">
       <div className="head">
+        <div className="pmenu" ref={box}>
+          <button className="pmenu-btn" aria-label="Post options" aria-expanded={menu} onClick={() => { setMenu(!menu); setAsk(null); }}>
+            <Ic size={20} fill="currentColor"><circle cx="5" cy="12" r="1.6" /><circle cx="12" cy="12" r="1.6" /><circle cx="19" cy="12" r="1.6" /></Ic>
+          </button>
+          {menu && (
+            <div className="pmenu-list card" role="menu">
+              {own && (
+                <button role="menuitem" className="pmi danger" onClick={() => run("delete")}>
+                  {ask === "delete" ? "Click again to delete" : "Delete post"}
+                </button>
+              )}
+              {!own && staff && (
+                <button role="menuitem" className="pmi danger" onClick={() => run("remove")}>
+                  {ask === "remove" ? "Click again to remove" : "Remove post (moderation)"}
+                </button>
+              )}
+              {!own && (
+                <button role="menuitem" className="pmi" disabled={reported} onClick={() => run("report")}>
+                  {reported ? "Reported" : ask === "report" ? "Click again to report" : "Report post"}
+                </button>
+              )}
+              <button role="menuitem" className="pmi" onClick={() => { navigator.clipboard?.writeText(p.text || ""); setMenu(false); }} disabled={!p.text}>
+                Copy text
+              </button>
+            </div>
+          )}
+        </div>
         <Avatar user={p.author} />
         <div>
           <button className="who" onClick={() => open(p.author.username)}>
@@ -107,30 +181,8 @@ export function Post({ p, me, open, onDelete, showComments = false }) {
           <Ic d={ICON_PATHS.repost} size={18} />
           <span className="cnt">{reposts}</span>
         </button>
-        <span className="grow" />
-        {!reported && p.author._id !== me._id && (
-          <button
-            className="link"
-            onClick={async () => {
-              await api(`/posts/${p._id}/report`, "POST", {});
-              setReported(true);
-            }}
-          >
-            Report
-          </button>
-        )}
-        {reported && <span className="mute">Reported</span>}
-        {mine && (
-          <button
-            className="link danger"
-            onClick={async () => {
-              await api("/posts/" + p._id, "DELETE");
-              onDelete(p._id);
-            }}
-          >
-            Delete
-          </button>
-        )}
+        {reported && <span className="mute grow-left">Reported</span>}
+        {gone && <span className="err grow-left">{gone}</span>}
       </div>
       {show && (
         <Comments className="comments" url={`/posts/${p._id}/comments`} commentUrl="/posts/comments" me={me} open={open} onCount={setCount} />

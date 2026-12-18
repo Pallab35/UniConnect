@@ -78,6 +78,20 @@ router.delete('/admin/invites/:id', ...admin, wrap(async (req, res) => {
   res.json({ ok: true });
 }));
 
+// Take a staff role away (back to student). Roles are removed right away, no acceptance needed.
+router.post('/admin/users/:id/remove-role', ...admin, wrap(async (req, res) => {
+  const u = await User.findById(req.params.id).catch(() => null);
+  if (!u) return res.status(404).json({ error: 'User not found' });
+  if (String(u._id) === String(req.user._id)) return res.status(400).json({ error: "You can't remove your own admin role" });
+  if (!['admin', 'moderator'].includes(u.role)) return res.status(400).json({ error: `${u.name} is already a student` });
+  const was = u.role;
+  u.role = 'student';
+  await u.save();
+  await RoleInvite.updateMany({ to: u._id, status: 'pending' }, { status: 'cancelled' });
+  await notify(u._id, req.user._id, 'roleremoved', undefined, { onComment: was === 'moderator' });
+  res.json({ ok: true, user: { _id: u._id, role: u.role } });
+}));
+
 // The invited user's side.
 router.get('/invites/mine', auth, wrap(async (req, res) => {
   res.json(await RoleInvite.find({ to: req.user._id, status: 'pending' }).populate('from', 'name username hasAvatar avatarV').sort('-createdAt'));

@@ -12,6 +12,9 @@ export function EventPage({ id, me, open, back }) {
   const [d, setD] = useState(null);
   const [tf, setTf] = useState({ name: '', skills: '' });
   const [err, setErr] = useState('');
+  const [teamErr, setTeamErr] = useState(''); // shown next to the teams, not at the top
+  const [formErr, setFormErr] = useState(''); // shown inside the "Create team" form
+  const [saving, setSaving] = useState(false);
 
   const load = useCallback(() => api('/events/' + id).then(setD).catch(() => setD(false)), [id]);
 
@@ -44,22 +47,30 @@ export function EventPage({ id, me, open, back }) {
   const att = d.attendees || { going: [], interested: [] };
   const myTeam = d.teams.find((t) => t.members.some((m) => m._id === me._id));
 
+  // join / leave / delete a team
   const act = async (fn) => {
-    setErr('');
+    setTeamErr('');
     try {
       await fn();
       load();
     } catch (x) {
-      setErr(x.message);
+      setTeamErr(x.message);
     }
   };
 
-  const createTeam = (ev) => {
+  const createTeam = async (ev) => {
     ev.preventDefault();
-    act(async () => {
-      await api(`/events/${id}/teams`, 'POST', { name: tf.name, skillsNeeded: list(tf.skills) });
+    if (!tf.name.trim()) return setFormErr('Give your team a name');
+    setFormErr('');
+    setSaving(true);
+    try {
+      await api(`/events/${id}/teams`, 'POST', { name: tf.name.trim(), skillsNeeded: list(tf.skills) });
       setTf({ name: '', skills: '' });
-    });
+      load();
+    } catch (x) {
+      setFormErr(x.message);
+    }
+    setSaving(false);
   };
 
   const del = async () => {
@@ -129,6 +140,7 @@ export function EventPage({ id, me, open, back }) {
         </div>
       ))}
       <h3 className="sect">Teams</h3>
+      {teamErr && <p className="err">{teamErr}</p>}
       {d.teams.length === 0 && <p className="mute">No teams yet. Start one below.</p>}
       {d.teams.map((t) => (
         <TeamCard key={t._id} t={t} me={me} myTeam={myTeam} open={open} act={act} />
@@ -155,7 +167,8 @@ export function EventPage({ id, me, open, back }) {
               onChange={(ev) => setTf({ ...tf, skills: ev.target.value })}
             />
           </label>
-          <button className="primary">Create team</button>
+          {formErr && <p className="err">{formErr}</p>}
+          <button className="primary" disabled={saving}>{saving ? 'Creating...' : 'Create team'}</button>
         </form>
       )}
     </>

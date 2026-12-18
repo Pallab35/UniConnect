@@ -133,7 +133,7 @@ All routes start with `/api` and, except login, registration and images, need an
 
 **Events and teams**
 - `GET /events` · `POST /events` · `GET /events/:id` · `DELETE /events/:id` · `GET /events/:id/image` · `POST /events/:id/rsvp`
-- `GET /teams` · `POST /teams/events/:id/teams` · `POST /teams/teams/:id/join` · `POST /teams/teams/:id/leave` · `DELETE /teams/teams/:id` · `GET /teams/teams/:id/suggestions`
+- `GET /teams` (my teams) · `POST /events/:id/teams` · `POST /teams/:id/join` · `POST /teams/:id/leave` · `DELETE /teams/:id` · `GET /teams/:id/suggestions`
 
 **Lost & Found**
 - `GET /lostfound` · `POST /lostfound` · `DELETE /lostfound/:id` · `GET /lostfound/:id/image`

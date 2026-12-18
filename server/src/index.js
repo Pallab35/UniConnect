@@ -80,7 +80,7 @@ app.use("/api/auth", authRoutes);
 app.use("/api/users", userRoutes);
 app.use("/api/posts", postRoutes);
 app.use("/api/events", eventRoutes);
-app.use("/api/teams", teamRoutes);
+app.use("/api", teamRoutes); // its paths already start with /events/:id/teams and /teams/...
 app.use("/api/lostfound", lostFoundRoutes);
 app.use("/api/help", helpRoutes);
 app.use("/api/badges", badgeRoutes);

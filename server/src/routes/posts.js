@@ -4,16 +4,19 @@ const { Post, Comment } = require('../models');
 const { auth, wrap, clean } = require('../middleware/auth');
 const { pic, PUB, PHOTO_ERR, notify, pop, sendPic } = require('../utils/helpers');
 const { analyze, FLAG_AT } = require('../utils/ai');
+const { ruleCheck } = require('../utils/rules');
 const { rank } = require('../utils/rank');
 
 // Runs in the background after a post/comment is saved: stores topic tags and hides
-// anything Gemini is confident is spam or inappropriate until a moderator reviews it.
+// anything Gemini (or, failing that, the simple rule check) is confident is spam or
+// inappropriate until a moderator reviews it.
 const screen = (Model, doc, withTopics) =>
   analyze(doc.text)
-    .then(async (a) => {
+    .then(async (ai) => {
+      const a = ai || ruleCheck(doc.text); // no working Gemini: fall back to the simple rules
       if (!a) return;
       const set = {};
-      if (withTopics) set.topics = a.topics;
+      if (withTopics && a.topics) set.topics = a.topics;
       if (a.verdict !== 'ok' && a.confidence >= FLAG_AT) {
         Object.assign(set, { flagged: true, autoFlagged: true, flagReason: `${a.verdict}: ${a.reason}`.slice(0, 250) });
       }

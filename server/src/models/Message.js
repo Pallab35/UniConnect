@@ -6,7 +6,7 @@ module.exports = model('Message', new Schema({
   from: id('User'),
   text: { type: String, default: '', maxlength: 1000 },
   hasFile: { type: Boolean, default: false },
-  file: { name: String, type: String, size: Number },
+  file: { name: String, type: { type: String }, size: Number }, // a field called "type" must be declared like this
   data: { type: Buffer, select: false },
   reactions: [{ _id: false, by: { type: Schema.Types.ObjectId, ref: 'User' }, emoji: String }],
   delivered: { type: Boolean, default: false },

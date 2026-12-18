@@ -33,11 +33,18 @@ router.get('/', wrap(async (req, res) => {
   const uid = req.user._id;
   const list = await Connection.find({ $or: [{ from: uid }, { to: uid }] }).populate('from to', PUB + ' lastActive');
   const out = await Promise.all(list.filter((c) => c.from && c.to).map(async (c) => {
-    const [last, unread] = await Promise.all([
+    const them = other(c, uid);
+    const [last, unread, theirLast] = await Promise.all([
       Message.findOne({ conn: c._id }).sort('-createdAt'),
       Message.countDocuments({ conn: c._id, from: { $ne: uid }, read: false }),
+      Message.findOne({ conn: c._id, from: them._id }).sort('-createdAt').select('createdAt'),
     ]);
-    return { _id: c._id, status: c.status, incoming: String(c.to._id) === String(uid), user: other(c, uid), online: isOnline(other(c, uid)._id), last, unread, at: last?.createdAt || c.updatedAt };
+    // people who have not opened the app since last-active tracking started have no
+    // lastActive yet: fall back to the last message they sent
+    const user = them.toObject ? them.toObject() : { ...them };
+    const times = [user.lastActive, theirLast?.createdAt].filter(Boolean).map((d) => new Date(d).getTime());
+    user.lastActive = times.length ? new Date(Math.max(...times)) : null;
+    return { _id: c._id, status: c.status, incoming: String(c.to._id) === String(uid), user, online: isOnline(them._id), last, unread, at: last?.createdAt || c.updatedAt };
   }));
   res.json(out.sort((a, b) => b.at - a.at));
 }));

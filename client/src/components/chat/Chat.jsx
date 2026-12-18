@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Avatar } from '../ui/Avatar';
 import { api } from '../../utils/api';
 import { ago } from '../../utils/format';
@@ -24,6 +24,11 @@ const preview = (m) =>
 
 export function Chat({ me, open, close }) {
   const [chats, load] = useChats();
+  const [, tick] = useState(0);
+  useEffect(() => {
+    const t = setInterval(() => tick((n) => n + 1), 60000); // keep "5m ago" current
+    return () => clearInterval(t);
+  }, []);
   const [sel, setSel] = useState(() => sessionStorage.chat || null);
   const pick = (id) => { sessionStorage.chat = id || ''; setSel(id); };
   const act = async (path, method = 'POST') => {

@@ -6,6 +6,12 @@ const auth = async (req, res, next) => {
     const { id } = jwt.verify((req.headers.authorization || '').replace('Bearer ', ''), process.env.JWT_SECRET);
     req.user = await User.findById(id);
     if (!req.user) throw 0;
+    // any use of the app counts as activity (saved at most every 2 minutes)
+    const last = req.user.lastActive ? req.user.lastActive.getTime() : 0;
+    if (Date.now() - last > 120000) {
+      req.user.lastActive = new Date();
+      User.updateOne({ _id: req.user._id }, { lastActive: req.user.lastActive }).catch(() => {});
+    }
     next();
   } catch {
     res.status(401).json({ error: 'Please log in' });

@@ -49,12 +49,12 @@ export const activeText = (online, lastActive) => {
   if (m < 60) return `Active ${m}m ago`;
   if (m < 1440) return `Active ${Math.floor(m / 60)}h ago`;
   const d = Math.floor(m / 1440);
-  return d < 7 ? `Active ${d}d ago` : 'Offline';
+  return d < 7 ? `Active ${d}d ago` : d < 60 ? `Active ${Math.floor(d / 7)}w ago` : 'Offline';
 };
 
 // short form for the small badge on an avatar: "5m", "3h"
 export const activeShort = (lastActive) => {
   if (!lastActive) return '';
   const m = Math.floor((Date.now() - new Date(lastActive)) / 60000);
-  return m < 60 ? `${Math.max(1, m)}m` : m < 1440 ? `${Math.floor(m / 60)}h` : '';
+  return m < 60 ? `${Math.max(1, m)}m` : m < 1440 ? `${Math.floor(m / 60)}h` : m < 7 * 1440 ? `${Math.floor(m / 1440)}d` : '';
 };

@@ -77,3 +77,39 @@ html[data-theme] button, html[data-theme] label, html[data-theme] select { touch
 }
 
 @keyframes r-fade { from { opacity: 0; } }
+
+/* Home feed: keep three columns as long as they fit, then drop to two, then one. */
+.hf-person .hf-who{flex:1;min-width:0}
+.hf-person .ptext b,.hf-person .ptext .mute,.hf-ev .ptext b,.hf-me .ptext b,.hf-me .ptext .mute{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hf-ev .ptext,.hf-me .ptext{min-width:0}
+.hf-help span:last-child{min-width:0;overflow-wrap:anywhere}
+.hf-hero b{overflow-wrap:anywhere}
+
+@media (min-width: 1025px) and (max-width: 1240px) {
+  html[data-theme] .grid:has(> .hf-main) { grid-template-columns: minmax(210px, 240px) minmax(0, 1fr) minmax(240px, 270px); gap: 14px; padding: 0 14px; }
+  html[data-theme] .grid:has(> .hf-main) > aside { max-width: none; width: auto; }
+  .hf-stats .mute { font-size: 11px; }
+  .hf-quick { gap: 5px; }
+}
+
+/* tablet: feed plus the right column, search on top; the bottom tab bar replaces the left links */
+@media (min-width: 761px) and (max-width: 1024px) {
+  html[data-theme] .grid:has(> .hf-main) { grid-template-columns: minmax(0, 1fr) minmax(240px, 280px); align-items: start; }
+  html[data-theme] .grid:has(> .hf-main) > .hf-left { grid-column: 1 / -1; grid-row: 1; }
+  html[data-theme] .grid:has(> .hf-main) > .hf-main { grid-column: 1; grid-row: 2; min-width: 0; }
+  html[data-theme] .grid:has(> .hf-main) > .hf-right { grid-column: 2; grid-row: 2; position: sticky; top: 72px; }
+  .hf-left .hf-wide { display: none; }
+}
+
+/* phone: one column, posts right after the composer; side extras hidden */
+@media (max-width: 760px) {
+  html[data-theme] .grid:has(> .hf-main) { grid-template-columns: minmax(0, 1fr); }
+  html[data-theme] .grid:has(> .hf-main) > * { grid-column: 1; grid-row: auto; }
+  .hf-left .hf-wide, .hf-right { display: none !important; }
+  .hf-tabs { overflow-x: auto; scrollbar-width: none; }
+  html[data-theme] .hf-tabs button { flex: 1 0 auto; padding: 8px 12px; }
+  .hf-quick { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  html[data-theme] .hf-chip { flex: none; }
+  .post .head .who, .post .head .mute { overflow-wrap: anywhere; text-align: left; }
+  .post .head > div:last-child { min-width: 0; padding-right: 28px; }
+}

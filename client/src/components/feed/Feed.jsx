@@ -93,9 +93,9 @@ export function Feed({ me, open, go }) {
 
   return (
     <>
-      <aside className="left">
+      <aside className="left hf-left">
         <SearchBar open={open} />
-        <div className="card hf-me">
+        <div className="card hf-me hf-wide">
           <button className="hf-who" onClick={() => open(me.username)}>
             <Avatar user={me} size={48} />
             <span className="ptext">
@@ -112,7 +112,7 @@ export function Feed({ me, open, go }) {
             ))}
           </div>
         </div>
-        <div className="card hf-nav">
+        <div className="card hf-nav hf-wide">
           {[
             ["My profile", ICON_PATHS.home, () => open(me.username)],
             ["Events", ICON_PATHS.cal, () => go("events")],
@@ -128,7 +128,7 @@ export function Feed({ me, open, go }) {
         </div>
       </aside>
 
-      <main>
+      <main className="hf-main">
         <div className="card composer col hf-composer">
           <div className="crow">
             <Avatar user={me} />
@@ -193,7 +193,7 @@ export function Feed({ me, open, go }) {
         ))}
       </main>
 
-      <aside className="right">
+      <aside className="right hf-right">
         {next && (
           <div className="card hf-hero">
             <b>{next.title}</b>

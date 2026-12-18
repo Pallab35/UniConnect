@@ -22,6 +22,7 @@ module.exports = model('Post', new Schema({
   aiReason: { type: String, default: '' },
   aiBy: { type: String, default: '' }, // 'gemini' or 'rules'
   aiAt: Date,
+  aiPending: { type: Boolean, default: false }, // Gemini was busy: check again later
   topics: { type: [String], default: [] }, // Gemini topic tags, used by feed ranking
   repostOf: id('Post'),
   repostedBy: [id('User')],

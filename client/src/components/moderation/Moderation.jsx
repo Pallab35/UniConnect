@@ -89,7 +89,9 @@ function AiStatus({ tick }) {
   if (!s) return null;
   const [cls, title, text] = !s.on
     ? ['off', 'Gemini is off', 'Add GEMINI_API_KEY to server/.env and restart the server. Until then the simple rule check is used.']
-    : s.ok === false
+    : s.busy
+      ? ['busy', 'Gemini is busy', "Google's servers are overloaded right now. The key works. Posts are checked by the rule check for now and re-checked by Gemini automatically every 2 minutes."]
+      : s.ok === false
       ? ['bad', 'Gemini is not working', (s.error || 'Unknown error') + ' The simple rule check is used for now.']
       : s.ok
         ? ['good', 'Gemini is active', `Model ${s.model}. New posts, photos and comments are checked automatically.`]

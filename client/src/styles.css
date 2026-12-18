@@ -249,7 +249,7 @@ button:disabled{opacity:.5;cursor:default}
 .md-dot{flex:none;width:10px;height:10px;border-radius:50%;margin-top:4px;background:var(--mute)}
 .md-aistat.good .md-dot{background:#1f9d55;box-shadow:0 0 0 4px color-mix(in srgb,#1f9d55 20%,transparent)}
 .md-aistat.bad .md-dot{background:var(--danger);box-shadow:0 0 0 4px color-mix(in srgb,var(--danger) 20%,transparent)}
-.md-aistat.off .md-dot{background:#e8a317}
+.md-aistat.off .md-dot,.md-aistat.busy .md-dot{background:#e8a317}
 .md-line{display:flex;justify-content:space-between;align-items:center;padding:6px 0}.md-line b{font-size:18px}
 .md-tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:16px}
 .md-tile{display:flex;flex-direction:column;margin:0;padding:14px 16px;border-radius:20px}.md-tile b{font-size:26px;color:var(--brand)}

@@ -3,7 +3,7 @@
 //   aiVerdict/aiScore/aiReason/aiBy  -> shown in the review queue
 //   score >= MATCH_AT (0.5)          -> listed in the queue as "AI matched"
 //   score >= FLAG_AT  (0.7)          -> also hidden from the feed until a moderator decides
-const { analyze, status, FLAG_AT, MATCH_AT } = require('./ai');
+const { analyze, status, KEY, FLAG_AT, MATCH_AT } = require('./ai');
 const { ruleCheck } = require('./rules');
 
 async function screen(Model, doc, withTopics) {
@@ -17,7 +17,8 @@ async function screen(Model, doc, withTopics) {
     const ai = await analyze(doc.text, image);
     const a = ai || ruleCheck(doc.text) || { verdict: 'ok', confidence: 0, reason: '', topics: [] };
     const by = ai ? 'gemini' : 'rules';
-    const set = { aiVerdict: a.verdict, aiScore: a.confidence, aiReason: String(a.reason || '').slice(0, 250), aiBy: by, aiAt: new Date() };
+    // aiPending: Gemini is set up but did not answer (busy, timeout); retried every 2 minutes
+    const set = { aiVerdict: a.verdict, aiScore: a.confidence, aiReason: String(a.reason || '').slice(0, 250), aiBy: by, aiAt: new Date(), aiPending: !ai && !!KEY() && status.ok !== false };
     if (withTopics && a.topics && a.topics.length) set.topics = a.topics;
     const bad = a.verdict !== 'ok';
     const matched = bad && a.confidence >= MATCH_AT;
@@ -51,4 +52,32 @@ async function backfill(models, max = 30) {
   }
 }
 
-module.exports = { screen, backfill };
+// Every 2 minutes: re-check posts/comments Gemini could not answer for (Google busy),
+// and re-test Gemini if it is not working yet. Stops at the first failure to save quota.
+let running = false;
+function retryLoop(models) {
+  setInterval(async () => {
+    if (running || !KEY() || status.ok === false) return;
+    running = true;
+    try {
+      let done = 0;
+      for (const [Model, withTopics] of models) {
+        const list = await Model.find({ $or: [{ aiPending: true }, { aiAt: { $exists: false }, createdAt: { $gte: new Date(Date.now() - 7 * 864e5) } }] }).select('+image').sort('-createdAt').limit(10);
+        for (const d of list) {
+          const r = await screen(Model, d, withTopics);
+          if (!r || r.aiPending) return;
+          done++;
+          await new Promise((w) => setTimeout(w, 3000));
+        }
+      }
+      if (done) console.log(`[AI] Re-checked ${done} item(s) with Gemini.`);
+      else if (!status.ok && (await analyze('Is anyone going to the hackathon this weekend?'))) console.log(`[AI] Gemini moderation: ACTIVE again (model ${status.model}).`);
+    } catch (e) {
+      console.error('[AI] Re-check failed:', e.message);
+    } finally {
+      running = false;
+    }
+  }, 2 * 60 * 1000);
+}
+
+module.exports = { screen, backfill, retryLoop };

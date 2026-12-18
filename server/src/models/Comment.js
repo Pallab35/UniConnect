@@ -19,6 +19,7 @@ module.exports = model('Comment', new Schema({
   aiReason: { type: String, default: '' },
   aiBy: { type: String, default: '' }, // 'gemini' or 'rules'
   aiAt: Date,
+  aiPending: { type: Boolean, default: false }, // Gemini was busy: check again later
   parent: { ...id('Comment'), default: null }, // set on replies
   reactions: [{ _id: false, by: id('User'), emoji: { type: String, enum: ['👍', '❤️', '🙏', '😮'] } }],
 }, { timestamps: true }));

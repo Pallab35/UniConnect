@@ -17,7 +17,7 @@ const helpRoutes = require("./routes/help");
 const badgeRoutes = require("./routes/badges");
 const notificationRoutes = require("./routes/notifications");
 const moderationRoutes = require("./routes/moderation");
-const { auth, token } = require("./middleware/auth");
+const { auth, token, clean } = require("./middleware/auth");
 const { PUB, sendPic } = require("./utils/helpers");
 
 const app = express();
@@ -31,7 +31,7 @@ mongoose
   .then(() => console.log("MongoDB connected"))
   .catch((e) => console.error(e));
 
-app.get("/api/me", auth, (req, res) => res.json(req.user.toObject()));
+app.get("/api/me", auth, (req, res) => res.json(clean(req.user))); // never send the password hash or photo bytes
 app.post("/api/me/update", auth, async (req, res) => {
   const allowed = ["name", "bio", "skills", "openToCollab", "social"];
   const updates = {};

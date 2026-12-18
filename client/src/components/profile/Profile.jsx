@@ -6,7 +6,7 @@ import { About } from './About';
 import { PeopleList } from './PeopleList';
 import { ConnectButton } from '../chat/ConnectButton';
 import { SkProfile } from '../ui/Skeleton';
-import { api, shrink, list } from '../../utils/api';
+import { api, shrink, list as toList } from '../../utils/api'; // `list` is also the people-list state below
 
 export function Profile({ username, me, setMe, open, onUser }) {
   const [d, setD] = useState(null);
@@ -65,7 +65,7 @@ export function Profile({ username, me, setMe, open, onUser }) {
 
   const save = async () => {
     try {
-      setMe(await api('/me', 'PATCH', { ...f, skills: list(f.skills), interests: list(f.interests) }));
+      setMe(await api('/users/me', 'PATCH', { ...f, skills: toList(f.skills), interests: toList(f.interests) }));
       setEdit(false);
       setPerr('');
       load();

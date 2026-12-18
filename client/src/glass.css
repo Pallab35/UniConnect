@@ -85,19 +85,19 @@ html[data-theme] .primary {
   box-shadow: 0 4px 14px rgba(47, 97, 232, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.35);
   transition: background 0.2s;
 }
-html[data-theme] .outline, html[data-theme] button:not([class]), html[data-theme] .evctrl button,
+html[data-theme] .outline, html[data-theme] button:not([class]), html[data-theme] .evctrl button:not(.primary),
 html[data-theme] .lf-tabs button:not(.primary), html[data-theme] .nt-top button:not(.link), html[data-theme] .lf-actions button:not(.link):not(.primary),
 html[data-theme] .seg button, html[data-theme] .tag {
   background-color: var(--g-field); border: 1px solid var(--g-line); border-radius: 999px;
   box-shadow: 0 2px 6px rgba(30, 45, 90, 0.08);
   transition: background 0.2s, border-color 0.2s, color 0.2s;
 }
-html[data-theme] button.on, html[data-theme] .seg button.on, html[data-theme] .brandtag {
+html[data-theme] button.on, html[data-theme] .seg button.on, html[data-theme] .evctrl button.on, html[data-theme] .brandtag {
   background-color: var(--g-tint); border-color: var(--g-accent); color: var(--g-accent-text);
 }
 /* hover only changes colour: no moving, no scaling */
 html[data-theme] .primary:hover { background: var(--g-accent-hover); }
-html[data-theme] .outline:hover, html[data-theme] button:not([class]):hover, html[data-theme] .evctrl button:hover,
+html[data-theme] .outline:hover, html[data-theme] button:not([class]):hover, html[data-theme] .evctrl button:not(.primary):hover,
 html[data-theme] .lf-tabs button:not(.primary):hover, html[data-theme] .nt-top button:not(.link):hover,
 html[data-theme] .lf-actions button:not(.link):not(.primary):hover, html[data-theme] .seg button:hover { background-color: var(--g-tint); border-color: var(--g-accent); }
 html[data-theme] .link:hover, html[data-theme] .who:hover { text-decoration: underline; }

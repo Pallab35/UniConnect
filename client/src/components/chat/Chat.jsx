@@ -36,7 +36,15 @@ export function Chat({ me, open, close }) {
 
   const requests = (chats || []).filter((c) => c.status === 'pending' && c.incoming);
   const friends = (chats || []).filter((c) => c.status === 'accepted');
-  const active = friends.filter((c) => c.online);
+  // everyone you can chat with: online first, then most recently active
+  const seenAt = (c) => (c.user.lastActive ? new Date(c.user.lastActive).getTime() : 0);
+  const people = [...friends].sort((a, b) => Number(b.online) - Number(a.online) || seenAt(b) - seenAt(a));
+  const onlineCount = people.filter((c) => c.online).length;
+  const short = (c) => {
+    if (c.online) return 'Active';
+    const t = activeText(false, c.user.lastActive);
+    return t === 'Offline' ? 'Offline' : t.replace('Active ', '').replace(' ago', ' ago').replace('just now', 'now');
+  };
 
   return (
     <>
@@ -62,14 +70,15 @@ export function Chat({ me, open, close }) {
           </div>
         ))}
 
-        {active.length > 0 && (
+        {people.length > 0 && (
           <>
-            <div className="ch-label">Active now</div>
+            <div className="ch-label">{onlineCount ? `Active now (${onlineCount})` : 'Nobody is active right now'}</div>
             <div className="ch-active">
-              {active.map((c) => (
-                <button key={c._id} className="ch-story" onClick={() => pick(c._id)}>
-                  <Face user={c.user} online size={48} />
-                  <span>{c.user.name.split(' ')[0]}</span>
+              {people.map((c) => (
+                <button key={c._id} className={'ch-story' + (c.online ? ' is-on' : '')} onClick={() => pick(c._id)} title={activeText(c.online, c.user.lastActive)}>
+                  <Face user={c.user} online={c.online} size={48} />
+                  <span className="ch-sname">{c.user.name.split(' ')[0]}</span>
+                  <span className="ch-swhen">{short(c)}</span>
                 </button>
               ))}
             </div>

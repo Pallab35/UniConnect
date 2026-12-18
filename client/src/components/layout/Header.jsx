@@ -57,17 +57,23 @@ export function Header({ me, theme, setTheme, view, setView, setMenu, menu, unre
             <Avatar size={40} user={me} />
           </button>
           {menu && (
-            <div className="drop card">
-              <button className="link" onClick={() => { open(me.username); setMenu(false); }}>
-                View profile
+            <div className="drop acct" role="menu">
+              <button className="acct-me" role="menuitem" onClick={() => { open(me.username); setMenu(false); }}>
+                <Avatar size={40} user={me} />
+                <span className="acct-who">
+                  <b>{me.name}</b>
+                  <span>View your profile</span>
+                </span>
               </button>
               {me.role !== 'student' && (
-                <button className={'link drop-item' + (view.t === 'mod' ? ' on' : '')} onClick={() => go('mod')}>
+                <button className={'acct-item' + (view.t === 'mod' ? ' on' : '')} role="menuitem" onClick={() => go('mod')}>
                   <Ic d={ICON_PATHS.shield} size={18} />
                   {me.role === 'admin' ? 'Admin panel' : 'Moderator panel'}
                 </button>
               )}
-              <button className="link danger" onClick={() => { localStorage.removeItem('token'); window.location.reload(); }}>
+              <hr className="acct-line" />
+              <button className="acct-item out" role="menuitem" onClick={() => { localStorage.removeItem('token'); window.location.reload(); }}>
+                <Ic d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9" size={18} />
                 Log out
               </button>
             </div>

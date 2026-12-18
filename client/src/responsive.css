@@ -113,3 +113,30 @@ html[data-theme] button, html[data-theme] label, html[data-theme] select { touch
   .post .head .who, .post .head .mute { overflow-wrap: anywhere; text-align: left; }
   .post .head > div:last-child { min-width: 0; padding-right: 28px; }
 }
+
+/* Search results float above every card next to them */
+html[data-theme] .grid > .left { z-index: 40; }
+@media (max-width: 1024px) { html[data-theme] .grid > .left { position: relative; } }
+html[data-theme] .search { position: relative; z-index: 60; }
+html[data-theme] .results { z-index: 61; background-color: #fff; background-image: none; -webkit-backdrop-filter: none; backdrop-filter: none;
+  box-shadow: 0 14px 40px rgba(20, 30, 70, 0.22); max-height: 60vh; overflow-y: auto; }
+html[data-theme='dark'] .results { background-color: #1e2232; }
+
+/* Account menu: solid, readable, every row lined up */
+html[data-theme] .drop.acct { z-index: 1100; top: 52px; min-width: 240px; padding: 8px; gap: 2px; align-items: stretch;
+  background-color: #fff; background-image: none; -webkit-backdrop-filter: none; backdrop-filter: none;
+  border: 1px solid var(--g-line); border-radius: 18px; box-shadow: 0 18px 48px rgba(20, 30, 70, 0.25); }
+html[data-theme='dark'] .drop.acct { background-color: #1e2232; box-shadow: 0 18px 48px rgba(0, 0, 0, 0.55); }
+html[data-theme] .acct-me, html[data-theme] .acct-item { display: flex; align-items: center; gap: 12px; width: 100%; margin: 0; border: 0; background: transparent;
+  box-shadow: none; border-radius: 12px; text-align: left; color: var(--ink); font-size: 15px; font-weight: 500; cursor: pointer; }
+html[data-theme] .acct-me { padding: 8px; }
+html[data-theme] .acct-item { padding: 10px 12px; }
+html[data-theme] .acct-item svg { flex: none; color: var(--mute); }
+html[data-theme] .acct-me:hover, html[data-theme] .acct-item:hover { background: var(--g-soft, var(--soft)); }
+html[data-theme] .acct-item.on { color: var(--g-accent-text); }
+html[data-theme] .acct-item.on svg { color: var(--g-accent-text); }
+html[data-theme] .acct-item.out, html[data-theme] .acct-item.out svg { color: var(--g-red); }
+.acct-who { display: flex; flex-direction: column; min-width: 0; }
+.acct-who b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.acct-who span { font-size: 13px; color: var(--mute); }
+.acct-line { border: 0; border-top: 1px solid var(--g-line); margin: 4px 6px; }

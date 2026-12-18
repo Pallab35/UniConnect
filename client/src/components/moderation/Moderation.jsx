@@ -53,7 +53,20 @@ function QueueItem({ it, open, decide }) {
         </button>
         <span className={'md-pill ' + sev}>{label}</span>
       </div>
-      <p className="md-text">{it.text || <i className="mute">(image only)</i>}</p>
+      {it.text && <p className="md-text">{it.text}</p>}
+      {it.kind === 'post' && it.hasImage && (
+        <img className="pimg md-img" alt="Post photo" loading="lazy" src={`/api/posts/${it._id}/image`} />
+      )}
+      {it.repostOf && typeof it.repostOf === 'object' && (
+        <div className="md-repost">
+          <span className="mute">Shared a post by {it.repostOf.author ? it.repostOf.author.name : 'a deleted user'}</span>
+          {it.repostOf.text && <p className="md-text">{it.repostOf.text}</p>}
+          {it.repostOf.hasImage && (
+            <img className="pimg md-img" alt="Shared post photo" loading="lazy" src={`/api/posts/${it.repostOf._id}/image`} />
+          )}
+        </div>
+      )}
+      {!it.text && !it.hasImage && !it.repostOf && <p className="md-text mute">(no text)</p>}
       <div className="md-foot">
         {isAi(it) && (
           <span className="md-chip" title={it.flagReason}>

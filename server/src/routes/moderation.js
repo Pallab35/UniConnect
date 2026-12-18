@@ -10,7 +10,9 @@ const staff = [auth, role('moderator', 'admin')];
 
 router.get('/mod/reports', ...staff, wrap(async (req, res) => {
   const [posts, comments] = await Promise.all([
-    Post.find({ $or: [{ 'reports.0': { $exists: true } }, { flagged: true }] }).populate('author', AUTHOR).sort('-updatedAt').limit(100),
+    Post.find({ $or: [{ 'reports.0': { $exists: true } }, { flagged: true }] }).populate('author', AUTHOR)
+      .populate({ path: 'repostOf', select: 'text hasImage author', populate: { path: 'author', select: AUTHOR } })
+      .sort('-updatedAt').limit(100),
     Comment.find({ $or: [{ 'reports.0': { $exists: true } }, { flagged: true }] }).populate('author', AUTHOR).sort('-updatedAt').limit(100)
   ]);
   const tag = (kind) => (d) => ({ ...d.toObject(), kind });

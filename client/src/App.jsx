@@ -12,6 +12,7 @@ import { Moderation } from './components/moderation/Moderation';
 import { Header } from './components/layout/Header';
 import { SinglePost } from './components/feed/SinglePost';
 import { HelpPage } from './components/help/HelpPage';
+import { Chat } from './components/chat/Chat';
 import { LostFound } from './components/lostfound/LostFound';
 import { SkApp, SkAbout } from './components/ui/Skeleton';
 
@@ -133,6 +134,7 @@ export default function App() {
             <SinglePost key={view.id} id={view.id} me={me} open={open} back={() => setView({ t: 'notes' })} />
           )}
               {view.t === 'mod' && <Moderation />}
+              {view.t === 'chat' && <Chat me={me} open={open} />}
             </main>
           </>
         )}

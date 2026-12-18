@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Logo } from '../ui/Logo';
 import { Avatar } from '../ui/Avatar';
+import { ChatTab } from '../chat/ChatTab';
 import { Ic, ICON_PATHS } from '../ui/Icon';
 
 export function Header({ me, theme, setTheme, view, setView, setMenu, menu, unread, badges, onVisit, open }) {
@@ -31,6 +32,7 @@ export function Header({ me, theme, setTheme, view, setView, setMenu, menu, unre
           {tab('events', 'Events', ICON_PATHS.cal)}
           {tab('lost', 'Lost & Found', ICON_PATHS.lost)}
           {tab('help', 'Academic Help', ICON_PATHS.help)}
+          <ChatTab me={me} open={open} />
           {tab('notes', 'Alerts', ICON_PATHS.bell)}
           {me.role !== 'student' && tab('mod', 'Moderate', ICON_PATHS.shield)}
         </nav>

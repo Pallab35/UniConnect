@@ -3,6 +3,7 @@ import { Avatar } from '../ui/Avatar';
 import { Ic } from '../ui/Icon';
 import { Post } from '../feed/Post';
 import { About } from './About';
+import { ConnectButton } from '../chat/ConnectButton';
 import { SkProfile } from '../ui/Skeleton';
 import { api, shrink, list } from '../../utils/api';
 
@@ -107,6 +108,7 @@ export function Profile({ username, me, setMe, open, onUser }) {
               </button>
             )}
           </div>
+          {!self && <ConnectButton userId={u._id} />}
           {u.bio && <p className="bio">{u.bio}</p>}
           <div className="pstats">
             <span>

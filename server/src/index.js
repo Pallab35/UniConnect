@@ -68,6 +68,8 @@ app.use("/api/lostfound", lostFoundRoutes);
 app.use("/api/help", helpRoutes);
 app.use("/api/badges", badgeRoutes);
 app.use("/api/notifications", notificationRoutes);
+app.use("/api/chat", require("./routes/chat"));
+require("./socket").install(app); // makes app.listen serve Socket.IO too
 app.use("/api", moderationRoutes);
 
 app.get("/api/search", auth, async (req, res) => {

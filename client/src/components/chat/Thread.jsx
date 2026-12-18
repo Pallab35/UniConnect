@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, Fragment } from 'react';
 import { api } from '../../utils/api';
 import { getSocket, useSocket } from './socket';
 import { Face } from './Chat';
@@ -9,6 +9,16 @@ import './chat2.css';
 export const Ticks = ({ m }) => {
   const st = m.read ? 'seen' : m.delivered ? 'delivered' : 'sent';
   return <span className={'ch-tick ' + st} aria-label={st}>{st === 'sent' ? '\u2713' : '\u2713\u2713'}</span>;
+};
+
+const dayLabel = (d) => {
+  const t = new Date(d);
+  const now = new Date();
+  const yest = new Date(now);
+  yest.setDate(now.getDate() - 1);
+  if (t.toDateString() === now.toDateString()) return 'Today';
+  if (t.toDateString() === yest.toDateString()) return 'Yesterday';
+  return t.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
 };
 
 export function Thread({ c, open, me, back, close }) {
@@ -97,7 +107,7 @@ export function Thread({ c, open, me, back, close }) {
   return (
     <>
       <div className="ch-head ch-thead">
-        <button className="ch-x" aria-label="Back to chats" onClick={back}>{'\u2190'}</button>
+        <button className="ch-back" onClick={back}>{'\u2190'} Back</button>
         <Face user={c.user} online={c.online} size={38} />
         <button className="ch-title ch-grow" onClick={() => open(c.user.username)}>
           <b>{c.user.name}</b>
@@ -107,11 +117,14 @@ export function Thread({ c, open, me, back, close }) {
       </div>
       <div className="ch-msgs" onClick={() => setPick(null)}>
         {msgs.length === 0 && <p className="ch-empty">Say hello to {c.user.name.split(' ')[0]}!</p>}
-        {msgs.map((m) => {
+        {msgs.map((m, i) => {
+          const newDay = i === 0 || new Date(msgs[i - 1].createdAt).toDateString() !== new Date(m.createdAt).toDateString();
           const mine = m.from === me._id;
           const groups = (m.reactions || []).reduce((g, r) => ({ ...g, [r.emoji]: [...(g[r.emoji] || []), r.by] }), {});
           return (
-            <div key={m._id} className={'ch-wrap' + (mine ? ' me' : '')}>
+            <Fragment key={m._id}>
+            {newDay && <div className="ch-day">{dayLabel(m.createdAt)}</div>}
+            <div className={'ch-wrap' + (mine ? ' me' : '')}>
               <div className="ch-line">
                 <div className={'ch-msg' + (mine ? ' me' : '') + (m.hasFile ? ' media' : '')}>
                   {m.hasFile && (m.file.type.startsWith('image/') ? <ChatImg conn={c._id} m={m} /> : <FileCard conn={c._id} m={m} />)}
@@ -138,6 +151,7 @@ export function Thread({ c, open, me, back, close }) {
                 </div>
               )}
             </div>
+            </Fragment>
           );
         })}
         {lastMine && <div className="ch-status">{lastMine.read ? 'Seen' : lastMine.delivered ? 'Delivered' : 'Sent'}</div>}
@@ -152,17 +166,20 @@ export function Thread({ c, open, me, back, close }) {
           <button type="button" aria-label="Remove attachment" onClick={() => setPending(null)}>{'\u00d7'}</button>
         </div>
       )}
-      <form className="ch-form" onSubmit={send}>
-        <label className="ch-attach" title="Send a photo" aria-label="Send a photo">
-          {'\u{1F5BC}'}
+      <div className="ch-tools">
+        <label className="ch-tool">
+          {'\u{1F5BC}'} Photo
           <input className="ch-hide" type="file" accept="image/*" onChange={choose} />
         </label>
-        <label className="ch-attach" title="Send a file" aria-label="Send a file">
-          {'\u{1F4CE}'}
+        <label className="ch-tool">
+          {'\u{1F4CE}'} File
           <input className="ch-hide" type="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.zip" onChange={choose} />
         </label>
+        <span className="ch-limit">Files up to 1 MB</span>
+      </div>
+      <form className="ch-form" onSubmit={send}>
         <input autoFocus maxLength={1000} placeholder="Type a message" aria-label="Type a message" value={text} onChange={type} />
-        <button className="ch-send" disabled={(!text.trim() && !pending) || busy} aria-label="Send">{'\u27A4'}</button>
+        <button className="ch-send" disabled={(!text.trim() && !pending) || busy} aria-label="Send">Send</button>
       </form>
     </>
   );

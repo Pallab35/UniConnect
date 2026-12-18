@@ -1,6 +1,6 @@
 const express = require('express');
 const router = express.Router();
-const { Event, Team } = require('../models');
+const { Event, Team, User } = require('../models');
 const { auth, wrap, clean, role } = require('../middleware/auth');
 const { pic, PUB, PHOTO_ERR, sendPic, notify } = require('../utils/helpers');
 const { rxEsc } = require('../utils/helpers');
@@ -63,7 +63,14 @@ router.get('/:id', auth, wrap(async (req, res) => {
   const e = await Event.findById(req.params.id).populate('createdBy', PUB);
   if (!e) return res.sendStatus(404);
   const teams = await Team.find({ event: e._id }).sort('createdAt').populate('members', PUB);
-  res.json({ event: evSummary(e, req.user._id), teams: teams.map((t) => t.toObject()) });
+  const users = await User.find({ _id: { $in: [...e.going, ...e.interested] } }).select(PUB);
+  const byId = Object.fromEntries(users.map((u) => [String(u._id), u.toObject()]));
+  const pick = (ids) => ids.map((i) => byId[String(i)]).filter(Boolean);
+  res.json({
+    event: evSummary(e, req.user._id),
+    teams: teams.map((t) => t.toObject()),
+    attendees: { going: pick(e.going), interested: pick(e.interested) }
+  });
 }));
 
 router.post('/:id/rsvp', auth, wrap(async (req, res) => {

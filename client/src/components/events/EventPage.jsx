@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Ic } from '../ui/Icon';
+import { Avatar } from '../ui/Avatar';
 import { TeamCard } from './TeamCard';
 import { Rsvp } from './Rsvp';
 import { SkEventPage } from '../ui/Skeleton';
@@ -38,6 +39,7 @@ export function EventPage({ id, me, open, back }) {
     );
 
   const e = d.event;
+  const att = d.attendees || { going: [], interested: [] };
   const myTeam = d.teams.find((t) => t.members.some((m) => m._id === me._id));
 
   const act = async (fn) => {
@@ -88,7 +90,11 @@ export function EventPage({ id, me, open, back }) {
           </button>
         </div>
         <div className="actions">
-          <Rsvp e={e} onChange={(ev) => setD({ ...d, event: ev })} />
+          <Rsvp e={e} onChange={(ev) => {
+              setD({ ...d, event: ev });
+              load();
+            }}
+          />
           <span className="grow" />
           {(e.createdBy._id === me._id || me.role !== 'student') && (
             <button className="link danger" onClick={del}>
@@ -98,6 +104,28 @@ export function EventPage({ id, me, open, back }) {
         </div>
       </div>
       {err && <p className="err">{err}</p>}
+      {[
+        ['Going', att.going],
+        ['Interested', att.interested]
+      ].map(([label, users]) => (
+        <div key={label} className="card attendees">
+          <h3>
+            {label} · {users.length}
+          </h3>
+          {users.length === 0 ? (
+            <p className="mute">No one yet.</p>
+          ) : (
+            <div className="members">
+              {users.map((u) => (
+                <button key={u._id} className="who mem" onClick={() => open(u.username)}>
+                  <Avatar size={28} user={u} />
+                  {u.name}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      ))}
       <h3 className="sect">Teams</h3>
       {d.teams.length === 0 && <p className="mute">No teams yet. Start one below.</p>}
       {d.teams.map((t) => (

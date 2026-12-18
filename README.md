@@ -1,17 +1,167 @@
-# UniConnect (MVP)
-MERN university social platform: auth (JWT), profiles, posts, follow, comments, likes, notifications, roles (student/moderator/admin), report + moderation.
+# UniConnect
 
-## Run
-1. `cd server && cp .env.example .env` (add your MongoDB Atlas URI + a JWT secret) `&& npm install && npm run dev`
-2. `cd client && npm install && npm run dev` then open http://localhost:5173
-3. (Optional) Google sign-in: create an OAuth **Web** client in Google Cloud Console, add `http://localhost:5173` under *Authorized JavaScript origins*, and put its client ID in `server/.env` as `GOOGLE_CLIENT_ID`. Set `GOOGLE_ALLOWED_DOMAINS=youruni.edu` to restrict it to university emails. The button stays hidden until the ID is set.
-4. (Optional) AI: put a Gemini API key in `server/.env` as `GEMINI_API_KEY`. New posts and comments are then checked for spam/abuse (confident hits are hidden and queued for a moderator) and tagged with topics that personalize the feed. Without a key the app works as before and the feed ranks by recency, follows, interests and popularity.
-5. Make an admin: in Atlas, set a user's `role` to `admin` (or `moderator`).
+A social platform for university students (CSE 327 project). Students build a profile with their skills, share posts, find teammates for events, ask academic questions, report lost and found items, and chat in real time. Moderators and admins keep the platform clean with the help of AI spam detection.
 
-## API (test in Postman)
-POST /api/auth/register, /api/auth/login, /api/auth/google · GET /api/auth/config · GET/PATCH /api/me · GET /api/users/:username · POST /api/users/:id/follow
-GET /api/posts/feed · POST /api/posts · DELETE /api/posts/:id · POST /api/posts/:id/react|report · GET/POST /api/posts/:id/comments · POST /api/posts/comments/:cid/react · DELETE /api/posts/comments/:cid
-GET/POST /api/lostfound · POST /api/lostfound/:id/claim|returned · DELETE /api/lostfound/:id · GET/POST /api/lostfound/:id/comments · POST /api/lostfound/comments/:cid/react · DELETE /api/lostfound/comments/:cid · GET/POST /api/help · GET/POST /api/help/:id/answers · POST /api/help/:id/accept · DELETE /api/help/:id · GET /api/badges · POST /api/badges/:section · GET /api/notifications · POST /api/notifications/read · GET /api/mod/reports · POST /api/mod/posts/:id/flag|/api/mod/comments/:id/flag · GET /api/admin/stats · PATCH /api/admin/users/:id/role
+**Stack:** MongoDB · Express 4 · React 18 (Vite 5) · Node.js · Socket.IO · Google Gemini (`@google/genai`)
 
-## Next phases
-Events, Skill matching.
+## Features
+
+**Accounts and profiles**
+- Register and log in with email or username and a password (bcrypt hash, JWT), or with Google sign-in
+- Profile with avatar, cover photo, bio, department, skills, social links and an "open to collaborate" switch
+- Follow people, see followers and following, "People you may know" suggestions
+- People search by name, username, skills or department
+
+**Home feed**
+- Posts with text and a photo, reactions, comments and replies, reposts
+- Ranked feed: recency, people you follow, your interests (skills and AI topic tags) and popularity, with a short "why you see this" label
+- Open any post in a modal to read and write comments
+- Report a post or comment
+
+**Skill-based collaboration, events and teams**
+- Create events with a cover photo and RSVP
+- Create, join and leave teams inside an event
+- Team member suggestions ranked by matching skills, with people open to collaborate shown first
+
+**Academic help**
+- Ask questions, answer them, react to answers and mark the best answer
+
+**Lost & Found**
+- Report lost or found items with a photo, comment, claim an item and mark it returned
+- Automatic match percentage between lost and found reports (keyword matching)
+
+**Chat and real time**
+- One-to-one chat with connection requests, photo and file attachments, reactions and read receipts
+- Online status and "active 3h ago"
+- The whole UI updates live over Socket.IO (new posts, comments, reports, notifications)
+
+**Notifications**
+- Likes, comments, replies, follows, moderation decisions and role invitations, delivered live
+- Unread badges for each section
+
+**Roles, moderation and admin**
+- Three roles: **student** (everyone), **moderator** (review queue), **admin** (everything plus user stats and role invitations)
+- Admins invite a user to become a moderator or admin; the role changes only after the user accepts. Admins can also remove a role.
+- Review queue: approve or remove reported and AI matched posts and comments; the author is notified of the decision
+- Admin panel (from the avatar menu): user and content statistics, user search, invitations, guidelines
+
+**AI moderation (Google Gemini)**
+- Every new post (text and photo) and comment is checked automatically for spam and inappropriate content
+- 50% confidence or more: listed in the review queue as **AI matched**, with the reason and confidence
+- 70% confidence or more: also hidden from the feed until a moderator decides
+- If the main model is busy, the next model is tried, and the item is re-checked every 2 minutes
+- The review queue shows whether Gemini is active, and each item has a Re-check button
+- Without a key, a simple rule-based check (keywords, links, repeated text) is used instead
+- Gemini also tags posts with topics, which improves feed ranking
+
+## Getting started
+
+Requirements: Node.js 18+, a MongoDB database (for example a free MongoDB Atlas cluster).
+
+```bash
+# 1. Server
+cd server
+cp .env.example .env      # then fill in the values below
+npm install
+npm run dev               # http://localhost:5000
+
+# 2. Client (in a second terminal)
+cd client
+npm install
+npm run dev               # http://localhost:5173
+```
+
+The client dev server forwards `/api` to `http://localhost:5000`.
+
+### Environment variables (`server/.env`)
+
+| Variable | Required | What it is |
+| --- | --- | --- |
+| `MONGO_URI` | yes | MongoDB connection string |
+| `JWT_SECRET` | yes | Any long random string used to sign login tokens |
+| `PORT` | no | API port, default `5000` |
+| `GOOGLE_CLIENT_ID` | no | OAuth **Web** client ID for Google sign-in. Add `http://localhost:5173` under *Authorized JavaScript origins*. The button is hidden until this is set. |
+| `GOOGLE_ALLOWED_DOMAINS` | no | Comma-separated email domains allowed to sign in with Google, e.g. `northsouth.edu` |
+| `GEMINI_API_KEY` | no | Gemini API key from https://aistudio.google.com/apikey. Turns on AI moderation and topic tags. |
+| `GEMINI_MODEL` | no | Main model, default `gemini-3.6-flash` |
+| `GEMINI_FALLBACK_MODELS` | no | Comma-separated models tried when the main one is busy, default `gemini-3.5-flash-lite,gemini-flash-latest,gemini-3.1-flash-lite` |
+| `GEMINI_TIMEOUT_MS` | no | How long to wait for Gemini, default `30000` |
+
+When the server starts it prints one line about AI moderation: `ACTIVE`, `BUSY`, `NOT WORKING` (with the reason) or `OFF`.
+
+### Make the first admin
+
+In MongoDB (for example Atlas > Browse Collections > `users`), set your user's `role` to `admin`. After that, invite other admins and moderators from the Admin panel.
+
+## Project structure
+
+```
+server/src
+  index.js          Express app, /api/me routes, search, live updates
+  socket.js         Socket.IO: presence, chat, live events
+  middleware/       JWT auth and role checks
+  models/           Mongoose schemas (User, Post, Comment, Event, Team, LostItem, HelpRequest, Message, ...)
+  routes/           auth, users, posts, events, teams, lostfound, help, chat, notifications, badges, moderation, admin
+  utils/ai.js       Gemini client, prompt, model fallback, status
+  utils/screen.js   Runs the AI check on posts/comments and re-checks later
+  utils/rules.js    Rule-based spam check (fallback)
+  utils/rank.js     Feed ranking
+  utils/match.js    Lost & Found matching
+client/src
+  App.jsx           Page switching (no router library)
+  components/       auth, feed, profile, events, help, lostfound, chat, notifications, moderation, search, layout, ui
+  utils/            API helper, live updates hook, formatting
+```
+
+## API
+
+All routes start with `/api` and, except login, registration and images, need an `Authorization: Bearer <token>` header.
+
+**Auth and current user**
+- `POST /auth/register` · `POST /auth/login` · `POST /auth/google` · `GET /auth/config`
+- `GET /me` · `POST /me/update` · `POST /me/avatar` · `POST /me/cover`
+
+**Users and search**
+- `GET /search?q=` · `GET /users/search` · `GET /users/suggestions` · `GET /users/:username`
+- `GET /users/:id/followers` · `GET /users/:id/following` · `GET /users/:id/connections`
+- `POST /users/:id/follow` · `PATCH /users/me` · `GET /users/:id/avatar` · `GET /users/:id/cover`
+
+**Posts and comments**
+- `GET /posts/feed` · `POST /posts` · `GET /posts/:id` · `DELETE /posts/:id` · `GET /posts/:id/image`
+- `POST /posts/:id/react` · `POST /posts/:id/repost` · `POST /posts/:id/report`
+- `GET /posts/:id/comments` · `POST /posts/:id/comments` · `POST /posts/comments/:cid/react` · `DELETE /posts/comments/:cid`
+
+**Events and teams**
+- `GET /events` · `POST /events` · `GET /events/:id` · `DELETE /events/:id` · `GET /events/:id/image` · `POST /events/:id/rsvp`
+- `GET /teams` · `POST /teams/events/:id/teams` · `POST /teams/teams/:id/join` · `POST /teams/teams/:id/leave` · `DELETE /teams/teams/:id` · `GET /teams/teams/:id/suggestions`
+
+**Lost & Found**
+- `GET /lostfound` · `POST /lostfound` · `DELETE /lostfound/:id` · `GET /lostfound/:id/image`
+- `POST /lostfound/:id/claim` · `POST /lostfound/:id/returned`
+- `GET /lostfound/:id/comments` · `POST /lostfound/:id/comments` · `POST /lostfound/comments/:cid/react` · `DELETE /lostfound/comments/:cid`
+
+**Academic help**
+- `GET /help` · `POST /help` · `DELETE /help/:id` · `POST /help/:id/accept`
+- `GET /help/:id/answers` · `POST /help/:id/answers` · `POST /help/answers/:aid/react` · `DELETE /help/answers/:aid`
+
+**Chat**
+- `GET /chat` · `POST /chat/request/:userId` · `POST /chat/:id/accept` · `DELETE /chat/:id`
+- `GET /chat/:id/messages` · `POST /chat/:id/messages` · `GET /chat/:id/messages/:mid/file` · `POST /chat/:id/messages/:mid/react` · `POST /chat/:id/read`
+
+**Notifications and badges**
+- `GET /notifications` · `POST /notifications/read` · `DELETE /notifications/:id`
+- `GET /badges` · `POST /badges/:section`
+
+**Moderation (moderator and admin)**
+- `GET /mod/reports` · `GET /mod/ai-status` · `POST /mod/:kind/:id/ai-check`
+- `POST /mod/posts/:id/flag` · `POST /mod/comments/:id/flag` (`{ "flagged": true }` removes, `false` approves)
+- `POST /reports/post/:id` · `POST /reports/comment/:id` (any user)
+
+**Admin**
+- `GET /admin/stats` · `GET /admin/users?role=&q=`
+- `GET /admin/invites` · `POST /admin/invites` · `DELETE /admin/invites/:id` · `POST /admin/users/:id/remove-role`
+- `GET /invites/mine` · `POST /invites/:id/accept` · `POST /invites/:id/reject` (the invited user)
+
+## Team
+
+CSE 327, Section 07, Fall 2026 · Pallab Biswas · Md Yeasin Hossain

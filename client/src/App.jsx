@@ -82,6 +82,32 @@ export default function App() {
     localStorage.theme = theme;
   }, [theme]);
 
+  // browser tab title for each page, with the unread notification count in front
+  useEffect(() => {
+    const names = {
+      feed: 'Home',
+      events: 'Events',
+      event: 'Event',
+      lost: 'Lost & Found',
+      help: 'Academic Help',
+      notes: 'Notifications',
+      chat: 'Messages',
+      post: 'Post',
+      mod: me && me.role === 'admin' ? 'Admin panel' : 'Moderator panel'
+    };
+    const page = !ready
+      ? ''
+      : !me
+        ? 'Log in'
+        : view.t === 'profile'
+          ? prof && prof.username === view.username
+            ? prof.name
+            : '@' + view.username
+          : names[view.t] || '';
+    const count = me && unread > 0 ? `(${unread > 99 ? '99+' : unread}) ` : '';
+    document.title = count + (page ? page + ' · UniConnect' : 'UniConnect');
+  }, [ready, me, view, prof, unread]);
+
   if (!ready) return <SkApp />;
   if (!me) return <Auth onAuth={setMe} />;
 

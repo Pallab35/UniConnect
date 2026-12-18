@@ -81,7 +81,10 @@ function AiResult({ it }) {
 function AiStatus({ tick }) {
   const [s, setS] = useState(null);
   useEffect(() => {
-    api('/mod/ai-status').then(setS).catch(() => setS(null));
+    const load = () => api('/mod/ai-status').then(setS).catch(() => setS(null));
+    load();
+    const t = setInterval(load, 10000); // keeps it fresh after a server restart or key change
+    return () => clearInterval(t);
   }, [tick]);
   if (!s) return null;
   const [cls, title, text] = !s.on
@@ -90,7 +93,7 @@ function AiStatus({ tick }) {
       ? ['bad', 'Gemini is not working', (s.error || 'Unknown error') + ' The simple rule check is used for now.']
       : s.ok
         ? ['good', 'Gemini is active', `Model ${s.model}. New posts, photos and comments are checked automatically.`]
-        : ['', 'Gemini is starting', 'Waiting for the first check.'];
+        : ['', 'Checking Gemini...', 'Testing the key with Google. This takes a few seconds after the server starts.'];
   return (
     <div className={'card md-aistat ' + cls}>
       <span className="md-dot" />

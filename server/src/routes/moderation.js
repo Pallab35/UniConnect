@@ -4,7 +4,7 @@ const { Post, Comment, User, Team, Notification } = require('../models');
 const { auth, wrap, clean, role } = require('../middleware/auth');
 const { PUB, pic, notify } = require('../utils/helpers');
 const { screen } = require('../utils/screen');
-const { status: aiStatus, MATCH_AT } = require('../utils/ai');
+const { getStatus, MATCH_AT } = require('../utils/ai');
 
 // Moderator queue: reported posts plus anything the AI check held back.
 const AUTHOR = 'name username hasAvatar avatarV';
@@ -25,7 +25,7 @@ router.get('/mod/reports', ...staff, wrap(async (req, res) => {
 }));
 
 // Is Gemini working? Shown at the top of the review queue.
-router.get('/mod/ai-status', ...staff, (req, res) => res.json(aiStatus));
+router.get('/mod/ai-status', ...staff, (req, res) => res.json(getStatus()));
 
 // "Check with AI" button: runs the AI check again on one post or comment.
 router.post('/mod/:kind/:id/ai-check', ...staff, wrap(async (req, res) => {
@@ -35,7 +35,7 @@ router.post('/mod/:kind/:id/ai-check', ...staff, wrap(async (req, res) => {
   if (!d) return res.sendStatus(404);
   const r = await screen(Model, d, Model === Post);
   if (!r) return res.status(500).json({ error: 'AI check failed' });
-  res.json({ ...r, ai: aiStatus });
+  res.json({ ...r, ai: getStatus() });
 }));
 
 // flagged: true removes (hides) it; false approves it and clears its reports.

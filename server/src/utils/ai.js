@@ -138,6 +138,7 @@ async function startupCheck() {
     return status;
   }
   const k = KEY();
+  Object.assign(status, { on: true, ok: null, model: MODEL(), error: '' }); // "checking..." until the test call returns
   console.log(`[AI] Gemini key found (${k.slice(0, 4)}...${k.slice(-4)}, ${k.length} chars). Testing model ${MODEL()}...`);
   const r = await analyze('Hello everyone, does anyone have notes for the CSE 327 midterm?');
   if (r) console.log(`[AI] Gemini moderation: ACTIVE (model ${MODEL()}). New posts and comments are checked automatically.`);
@@ -145,4 +146,7 @@ async function startupCheck() {
   return status;
 }
 
-module.exports = { analyze, startupCheck, status, FLAG_AT, MATCH_AT, normalize };
+// Live view for the review queue: "on" follows the key in .env right now, not a cached value.
+const getStatus = () => ({ ...status, on: !!KEY(), model: status.model || (KEY() ? MODEL() : '') });
+
+module.exports = { analyze, startupCheck, status, getStatus, FLAG_AT, MATCH_AT, normalize };

@@ -5,10 +5,10 @@ import { Comments } from "../ui/Comments";
 import { api } from "../../utils/api";
 import { ago } from "../../utils/format";
 
-export function Post({ p, me, open, onDelete }) {
+export function Post({ p, me, open, onDelete, showComments = false }) {
   const [likes, setLikes] = useState(p.likes.length);
   const [liked, setLiked] = useState(p.likes.includes(me._id));
-  const [show, setShow] = useState(false);
+  const [show, setShow] = useState(showComments);
   const [count, setCount] = useState(p.commentCount || 0);
   const [reported, setReported] = useState(false);
   const [reposts, setReposts] = useState(p.repostCount || 0);

@@ -1,0 +1,63 @@
+const http = require('http');
+const jwt = require('jsonwebtoken');
+const { Server } = require('socket.io');
+const Connection = require('./models/Connection');
+const Message = require('./models/Message');
+
+let io;
+const online = new Map(); // user id -> number of open tabs
+const emit = (userId, event, data) => io?.to(String(userId)).emit(event, data);
+const isOnline = (id) => online.has(String(id));
+const friends = (uid) => Connection.find({ status: 'accepted', $or: [{ from: uid }, { to: uid }] });
+const otherOf = (c, uid) => (String(c.from) === uid ? c.to : c.from);
+
+function install(app) {
+  app.listen = (...args) => {
+    const server = http.createServer(app);
+    io = new Server(server, { cors: { origin: true } });
+    io.use((s, next) => {
+      try {
+        s.userId = String(jwt.verify(s.handshake.auth.token, process.env.JWT_SECRET).id);
+        next();
+      } catch {
+        next(new Error('Please log in'));
+      }
+    });
+    io.on('connection', async (s) => {
+      const uid = s.userId;
+      s.join(uid);
+      const n = online.get(uid) || 0;
+      online.set(uid, n + 1);
+      if (n === 0) {
+        try {
+          const cs = await friends(uid);
+          cs.forEach((c) => emit(otherOf(c, uid), 'presence', { id: uid, online: true }));
+          // messages sent while this user was away are now delivered
+          const todo = { conn: { $in: cs.map((c) => c._id) }, from: { $ne: uid }, delivered: false };
+          const pending = (await Message.find(todo).distinct('conn')).map(String);
+          if (pending.length) {
+            await Message.updateMany(todo, { delivered: true });
+            cs.filter((c) => pending.includes(String(c._id))).forEach((c) => emit(otherOf(c, uid), 'delivered', { conn: String(c._id) }));
+          }
+        } catch {}
+      }
+      s.on('typing', async (d) => {
+        try {
+          const c = await Connection.findOne({ _id: d.id, status: 'accepted', $or: [{ from: uid }, { to: uid }] });
+          if (c) emit(otherOf(c, uid), 'typing', { id: d.id, on: !!d.on });
+        } catch {}
+      });
+      s.on('disconnect', async () => {
+        const left = (online.get(uid) || 1) - 1;
+        if (left > 0) return online.set(uid, left);
+        online.delete(uid);
+        try {
+          (await friends(uid)).forEach((c) => emit(otherOf(c, uid), 'presence', { id: uid, online: false }));
+        } catch {}
+      });
+    });
+    return server.listen(...args);
+  };
+}
+
+module.exports = { install, emit, isOnline };

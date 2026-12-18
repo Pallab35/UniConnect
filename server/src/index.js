@@ -11,6 +11,8 @@ const postRoutes = require("./routes/posts");
 const eventRoutes = require("./routes/events");
 const teamRoutes = require("./routes/teams");
 const lostFoundRoutes = require("./routes/lostfound");
+const helpRoutes = require("./routes/help");
+const badgeRoutes = require("./routes/badges");
 const notificationRoutes = require("./routes/notifications");
 const moderationRoutes = require("./routes/moderation");
 const { auth, token } = require("./middleware/auth");
@@ -63,7 +65,11 @@ app.use("/api/posts", postRoutes);
 app.use("/api/events", eventRoutes);
 app.use("/api/teams", teamRoutes);
 app.use("/api/lostfound", lostFoundRoutes);
+app.use("/api/help", helpRoutes);
+app.use("/api/badges", badgeRoutes);
 app.use("/api/notifications", notificationRoutes);
+app.use("/api/chat", require("./routes/chat"));
+require("./socket").install(app); // makes app.listen serve Socket.IO too
 app.use("/api", moderationRoutes);
 
 app.get("/api/search", auth, async (req, res) => {

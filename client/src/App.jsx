@@ -10,6 +10,9 @@ import { EventPage } from './components/events/EventPage';
 import { Notifications } from './components/notifications/Notifications';
 import { Moderation } from './components/moderation/Moderation';
 import { Header } from './components/layout/Header';
+import { SinglePost } from './components/feed/SinglePost';
+import { HelpPage } from './components/help/HelpPage';
+import { Chat } from './components/chat/Chat';
 import { LostFound } from './components/lostfound/LostFound';
 import { SkApp, SkAbout } from './components/ui/Skeleton';
 
@@ -20,6 +23,8 @@ export default function App() {
   const [menu, setMenu] = useState(false);
   const [prof, setProf] = useState(null);
   const [unread, setUnread] = useState(0);
+  const [badges, setBadges] = useState({});
+  const [visit, setVisit] = useState(0); // bumped on each tab press, so the page reloads
   const [theme, setTheme] = useState(() =>
     localStorage.theme || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
   );
@@ -33,12 +38,31 @@ export default function App() {
       : setReady(true);
   }, []);
 
+  // keep the icon counts fresh while the app is open
   useEffect(() => {
     if (!me) return;
-    if (view.t === 'notes') {
-      setUnread(0);
-      return;
-    }
+    const t = setInterval(() => {
+      api('/badges').then(setBadges).catch(() => {});
+      api('/notifications')
+        .then((n) => setUnread(n.filter((x) => !x.read).length))
+        .catch(() => {});
+    }, 15000);
+    return () => clearInterval(t);
+  }, [me]);
+
+  // opening a section marks it as seen
+  useEffect(() => {
+    if (!me) return;
+    const section = view.t === 'event' ? 'events' : view.t;
+    const marked = ['feed', 'events', 'lost', 'help'].includes(section)
+      ? api('/badges/' + section, 'POST').catch(() => {})
+      : Promise.resolve();
+    marked.then(() => api('/badges')).then(setBadges).catch(() => {});
+  }, [me, view.t, visit]);
+
+  useEffect(() => {
+    if (!me) return;
+    if (view.t === 'notes') return; // the notifications page reports the count
     api('/notifications')
       .then((n) => setUnread(n.filter((x) => !x.read).length))
       .catch(() => {});
@@ -68,11 +92,15 @@ export default function App() {
         setMenu={setMenu}
         menu={menu}
         unread={unread}
+        badges={badges}
+        onVisit={() => setVisit((v) => v + 1)}
         open={open}
       />
-      <div className="grid">
+      <div className="grid" key={visit}>
         {view.t === 'lost' ? (
-          <LostFound me={me} open={open} />
+          <LostFound me={me} open={open} focus={view.focus} />
+        ) : view.t === 'help' ? (
+          <HelpPage key={view.focus || 'all'} me={me} open={open} focus={view.focus} />
         ) : (
           <>
             <aside className="left">
@@ -101,8 +129,12 @@ export default function App() {
                   back={() => setView({ t: 'events' })}
                 />
               )}
-              {view.t === 'notes' && <Notifications />}
+              {view.t === 'notes' && <Notifications go={setView} onUnread={setUnread} />}
+          {view.t === 'post' && (
+            <SinglePost key={view.id} id={view.id} me={me} open={open} back={() => setView({ t: 'notes' })} />
+          )}
               {view.t === 'mod' && <Moderation />}
+              {view.t === 'chat' && <Chat me={me} open={open} />}
             </main>
           </>
         )}

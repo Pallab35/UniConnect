@@ -166,7 +166,7 @@ button.tag{border:0}
 .lf-how{padding-left:18px;margin:8px 0 0}
 @media(max-width:900px){.right{grid-column:1;position:static;max-width:none}}
 @media(max-width:520px){.lf-grid{grid-template-columns:minmax(0,1fr)}.lf-top{flex-wrap:wrap}.lf-tabs button{padding:6px}}
-@media(max-width:600px){.topin{padding:0 8px}.topin .brand>span{display:none}.tabs{gap:0}.tab{width:42px}}
+@media(max-width:600px){.topin{padding:0 8px}.topin .brand>span{display:none}.tabs{gap:0}.tab{width:38px}}
 .lf-click{cursor:pointer}
 .lf-status{display:inline-block;border-radius:999px;padding:1px 10px;margin:4px 0;font-size:13px;font-weight:600;background:#fff3d6;color:#8a5a00}
 .lf-status.done{background:#e3f6ec;color:#16794a}
@@ -184,3 +184,19 @@ button.tag{border:0}
 .lf-replies{margin-left:40px}
 .lf-write{margin-top:10px}.lf-write button{flex:none}
 .lf-count{padding-left:0;margin-top:8px}
+h3.side{font-size:18px;margin:0 0 6px}
+.hp-course{display:flex;width:100%;justify-content:space-between;align-items:center;gap:8px;border:0;border-radius:10px;padding:5px 8px;text-align:left}
+.hp-course.on{background:color-mix(in srgb,var(--brand) 12%,transparent);color:var(--brand);font-weight:600}
+.hp-best{background:color-mix(in srgb,#16a34a 12%,transparent);border-radius:14px;padding:10px 12px;margin-bottom:12px;font-size:14px;white-space:pre-wrap;word-break:break-word}
+.tag.hp-urgent{background:#fdeaea;color:#b42323}
+.hp-helper{display:flex;flex-direction:column}
+.hp-stats{display:flex;justify-content:space-between;gap:8px;margin-top:8px}.hp-stats div{display:flex;flex-direction:column}.hp-stats b{font-size:22px}
+.post .actions{flex-wrap:wrap}
+.nt-top{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.nt-top h2{font-size:22px;flex:1}
+button:disabled{opacity:.5;cursor:default}
+.nt-row{display:flex;align-items:center;gap:4px;padding:6px 10px;margin-bottom:10px}
+.nt-row.unread{background:color-mix(in srgb,var(--brand) 9%,var(--card))}
+.nt-open{display:flex;flex:1;min-width:0;align-items:center;gap:12px;border:0;border-radius:18px;padding:8px;text-align:left}
+.nt-open:hover{background:color-mix(in srgb,var(--brand) 8%,transparent)}
+.nt-text{display:flex;flex:1;flex-direction:column}
+.nt-x{flex:none}

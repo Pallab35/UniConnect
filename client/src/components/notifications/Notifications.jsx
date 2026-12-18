@@ -40,14 +40,6 @@ const KIND = {
 };
 const kind = (t) => KIND[t] || ['sent you a notification', I.bell, 'blue', 'system'];
 
-const TABS = [
-  ['all', 'All'],
-  ['posts', 'Posts'],
-  ['social', 'Follows'],
-  ['lost', 'Lost & Found'],
-  ['help', 'Help'],
-  ['system', 'System']
-];
 
 // Sentences that have no person's name in front (anonymous or from the system).
 const plain = (n) => {
@@ -61,7 +53,7 @@ const plain = (n) => {
 
 const subline = (n) => {
   if (n.type === 'modremove') return 'It broke the community guidelines';
-  if (n.type === 'roleinvite') return `Role offered: ${n.inviteRole === 'moderator' ? 'Moderator' : 'Admin'}`;
+  if (n.type === 'roleinvite') return `as ${n.inviteRole === 'moderator' ? 'a moderator' : 'an admin'}`;
   return n.preview ? `"${n.preview}"` : '';
 };
 
@@ -83,35 +75,19 @@ const dayKey = (d) => {
   return days <= 0 ? 'Today' : days === 1 ? 'Yesterday' : days < 7 ? 'This week' : 'Earlier';
 };
 
-const PREFS = 'ntPrefs';
-const DEFAULTS = { unread: false, likes: true, follows: true, system: true };
-
-function Toggle({ on, set, label }) {
-  return (
-    <label className="nf-toggle">
-      <input type="checkbox" checked={on} onChange={(e) => set(e.target.checked)} />
-      <span className="nf-switch" aria-hidden="true" />
-      {label}
-    </label>
-  );
-}
-
 export function Notifications({ go, onUnread, setMe, open }) {
   const [ns, setNs] = useState(null); // null = loading, false = failed
-  const [tab, setTab] = useState('all');
+  const [onlyUnread, setOnlyUnread] = useState(false);
   const [err, setErr] = useState('');
-  const [prefs, setPrefs] = useState(() => {
-    try {
-      return { ...DEFAULTS, ...JSON.parse(localStorage[PREFS] || '{}') };
-    } catch {
-      return DEFAULTS;
-    }
-  });
-  const pref = (k) => (v) => setPrefs((p) => ({ ...p, [k]: v }));
+  const [limit, setLimit] = useState(15); // "See previous notifications" shows more
+  const [menu, setMenu] = useState(null); // id of the row whose ⋯ menu is open
 
   useEffect(() => {
-    localStorage[PREFS] = JSON.stringify(prefs);
-  }, [prefs]);
+    if (!menu) return undefined;
+    const off = (e) => !e.target.closest('.nf-more') && setMenu(null);
+    document.addEventListener('mousedown', off);
+    return () => document.removeEventListener('mousedown', off);
+  }, [menu]);
 
   useEffect(() => {
     api('/notifications').then(setNs).catch(() => setNs(false));
@@ -159,63 +135,72 @@ export function Notifications({ go, onUnread, setMe, open }) {
 
   const all = ns || [];
   const unread = all.filter((n) => !n.read).map((n) => n._id);
-  const passes = (n) =>
-    (!prefs.unread || !n.read) &&
-    (prefs.likes || !['like', 'commentreact', 'itemreact', 'helpreact'].includes(n.type)) &&
-    (prefs.follows || n.type !== 'follow') &&
-    (prefs.system || kind(n.type)[3] !== 'system' || n.type === 'roleinvite');
-  const filtered = all.filter(passes);
-  const count = (t) => filtered.filter((n) => t === 'all' || kind(n.type)[3] === t).length;
-  const shown = filtered.filter((n) => tab === 'all' || kind(n.type)[3] === tab);
-
-  // unread first under "New", then the rest grouped by day
-  const groups = [];
-  const add = (label, n) => {
-    const g = groups.find((x) => x.label === label);
-    g ? g.items.push(n) : groups.push({ label, items: [n] });
-  };
-  shown.filter((n) => !n.read).forEach((n) => add('New', n));
-  shown.filter((n) => n.read).forEach((n) => add(dayKey(n.createdAt), n));
+  const list = all.filter((n) => !onlyUnread || !n.read);
+  const shown = list.slice(0, limit);
+  const groups = [
+    ['Today', shown.filter((n) => dayKey(n.createdAt) === 'Today')],
+    ['Earlier', shown.filter((n) => dayKey(n.createdAt) !== 'Today')]
+  ].filter(([, items]) => items.length);
 
   const row = (n) => {
     const [msg, icon, color] = kind(n.type);
     const sub = subline(n);
+    const system = !n.from || ['report', 'modapprove', 'modremove', 'roleremoved'].includes(n.type);
     return (
       <div key={n._id} className={'nf-row' + (n.read ? '' : ' unread')}>
-        <button className="nf-open" onClick={() => press(n)}>
-          <span className={'nf-icon ' + color}>
-            <Ic d={icon} size={18} />
-          </span>
-          <span className="nf-text">
-            <span className="nf-line">
+        <div className="nf-main">
+          <button className="nf-open" onClick={() => press(n)}>
+            <span className="nf-av">
+              {system ? (
+                <span className={'nf-icon ' + color}><Ic d={icon} size={22} /></span>
+              ) : (
+                <Avatar size={52} user={n.from} />
+              )}
+              {!system && (
+                <span className={'nf-badge ' + color}><Ic d={icon} size={12} /></span>
+              )}
+            </span>
+            <span className="nf-text">
               {plain(n) || (
                 <>
                   <b>{n.from?.name || 'Someone'}</b> {msg}
                 </>
               )}
+              {sub && <span className="nf-sub">{' '}{sub}</span>}
+              <span className={'nf-time' + (n.read ? '' : ' new')}> · {ago(n.createdAt)}</span>
             </span>
-            {sub && <span className="nf-sub">{sub}</span>}
-          </span>
-          <span className="nf-meta">
-            <span className="nf-time">{ago(n.createdAt)}</span>
-            {!n.read && <span className="nf-dot" aria-label="Unread" />}
-          </span>
-        </button>
-        {n.type === 'roleinvite' && n.invite && (
-          <div className="nf-actions">
-            {n.answered ? (
-              <span className="nf-done">{n.answered === 'accepted' ? 'Accepted' : n.answered === 'rejected' ? 'Declined' : 'No longer available'}</span>
-            ) : (
-              <>
-                <button className="primary" onClick={() => answer(n, true)}>Accept</button>
-                <button className="nf-ghost" onClick={() => answer(n, false)}>Decline</button>
-              </>
-            )}
-          </div>
-        )}
-        <button className="nf-x" aria-label="Remove notification" title="Remove" onClick={() => remove(n._id)}>
-          <Ic d={I.x} size={14} />
-        </button>
+          </button>
+          {n.type === 'roleinvite' && n.invite && (
+            <div className="nf-actions">
+              {n.answered ? (
+                <span className="nf-done">{n.answered === 'accepted' ? 'You accepted this invitation' : n.answered === 'rejected' ? 'You declined this invitation' : 'This invitation is no longer available'}</span>
+              ) : (
+                <>
+                  <button className="primary" onClick={() => answer(n, true)}>Accept</button>
+                  <button className="nf-ghost" onClick={() => answer(n, false)}>Decline</button>
+                </>
+              )}
+            </div>
+          )}
+        </div>
+        <div className="nf-more">
+          {!n.read && <span className="nf-dot" aria-label="Unread" />}
+          <button className="nf-dots" aria-label="Notification options" aria-expanded={menu === n._id} onClick={() => setMenu(menu === n._id ? null : n._id)}>
+            <Ic size={18} fill="currentColor"><circle cx="5" cy="12" r="1.7" /><circle cx="12" cy="12" r="1.7" /><circle cx="19" cy="12" r="1.7" /></Ic>
+          </button>
+          {menu === n._id && (
+            <div className="nf-menu card" role="menu">
+              {!n.read && (
+                <button role="menuitem" className="nf-mi" onClick={() => { markRead([n._id]); setMenu(null); }}>
+                  <Ic d={I.check} size={16} /> Mark as read
+                </button>
+              )}
+              <button role="menuitem" className="nf-mi danger" onClick={() => { remove(n._id); setMenu(null); }}>
+                <Ic d={I.x} size={16} /> Remove this notification
+              </button>
+            </div>
+          )}
+        </div>
       </div>
     );
   };
@@ -224,62 +209,43 @@ export function Notifications({ go, onUnread, setMe, open }) {
     <>
       <aside className="left">
         <SearchBar open={open} />
-        <div className="card nf-side">
-          <div className="nf-big">{unread.length}</div>
-          <div className="mute">unread of {all.length} notifications</div>
-        </div>
       </aside>
 
       <main>
-        <div className="card nf-top">
-          <h2>Notifications</h2>
-          <button className="nf-pill" disabled={!unread.length} onClick={() => markRead(unread)}>
-            <Ic d={I.check} size={14} /> Mark all as read
-          </button>
-        </div>
-        <div className="card nf-tabs" role="tablist">
-          {TABS.map(([k, t]) => (
-            <button key={k} role="tab" aria-selected={tab === k} className={'nf-tab' + (tab === k ? ' on' : '')} onClick={() => setTab(k)}>
-              {t}
-              {count(k) > 0 && <span className="nf-n">{count(k)}</span>}
+        <div className="card nf-box">
+          <div className="nf-top">
+            <h2>Notifications</h2>
+            <button className="link" disabled={!unread.length} onClick={() => markRead(unread)}>
+              Mark all as read
             </button>
+          </div>
+          <div className="nf-filter">
+            <button className={!onlyUnread ? 'on' : ''} onClick={() => setOnlyUnread(false)}>All</button>
+            <button className={onlyUnread ? 'on' : ''} onClick={() => setOnlyUnread(true)}>
+              Unread{unread.length ? ` (${unread.length})` : ''}
+            </button>
+          </div>
+          {err && <p className="err">{err}</p>}
+          {ns === null && <SkRows />}
+          {ns === false && <p className="err">Could not load notifications.</p>}
+          {ns && list.length === 0 && (
+            <div className="nf-empty">
+              <span className="nf-icon blue"><Ic d={I.bell} size={22} /></span>
+              <b>You're all caught up</b>
+              <span className="mute">{onlyUnread ? 'No unread notifications.' : 'No notifications yet.'}</span>
+            </div>
+          )}
+          {groups.map(([label, items]) => (
+            <section key={label}>
+              <h3 className="nf-group">{label}</h3>
+              {items.map(row)}
+            </section>
           ))}
+          {list.length > limit && (
+            <button className="nf-prev" onClick={() => setLimit((l) => l + 15)}>See previous notifications</button>
+          )}
         </div>
-        {err && <p className="err">{err}</p>}
-        {ns === null && <SkRows />}
-        {ns === false && <p className="err">Could not load notifications.</p>}
-        {ns && shown.length === 0 && (
-          <div className="card nf-empty">
-            <span className="nf-icon blue"><Ic d={I.bell} size={20} /></span>
-            <b>You're all caught up</b>
-            <span className="mute">{prefs.unread ? 'No unread notifications here.' : 'Nothing here yet.'}</span>
-          </div>
-        )}
-        {groups.length > 0 && (
-          <div className="card nf-list">
-            {groups.map((g) => (
-              <section key={g.label}>
-                <h3 className="nf-group">{g.label}</h3>
-                {g.items.map(row)}
-              </section>
-            ))}
-          </div>
-        )}
       </main>
-
-      <aside className="right">
-        <div className="card">
-          <h3>Filter</h3>
-          <Toggle on={prefs.unread} set={pref('unread')} label="Unread only" />
-          <Toggle on={prefs.likes} set={pref('likes')} label="Include likes and reactions" />
-          <Toggle on={prefs.follows} set={pref('follows')} label="Include follows" />
-          <Toggle on={prefs.system} set={pref('system')} label="Include system notices" />
-        </div>
-        <div className="card">
-          <h3>Tip</h3>
-          <p className="mute nf-tip">Click a notification to open it. Your filter choices are saved on this device.</p>
-        </div>
-      </aside>
     </>
   );
 }

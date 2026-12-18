@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useState, useRef, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { Logo } from '../ui/Logo';
 import { Avatar } from '../ui/Avatar';
 import { ChatTab } from '../chat/ChatTab';
@@ -6,6 +7,28 @@ import { Ic, ICON_PATHS } from '../ui/Icon';
 
 export function Header({ me, theme, setTheme, view, setView, setMenu, menu, unread, badges, onVisit, open }) {
   const go = (t) => { setView({ t }); setMenu(false); onVisit(); };
+  // The account menu is drawn on the page body (not inside the blurred top bar),
+  // so its own frosted-glass blur works. It lines up under the avatar button.
+  const avRef = useRef(null);
+  const [pos, setPos] = useState(null);
+  useEffect(() => {
+    if (!menu) return undefined;
+    const place = () => {
+      const r = avRef.current?.getBoundingClientRect();
+      if (r) setPos({ top: r.bottom + 10, right: Math.max(8, window.innerWidth - r.right) });
+    };
+    place();
+    const off = (e) => !e.target.closest('.acct, .avbtn') && setMenu(false);
+    const esc = (e) => e.key === 'Escape' && setMenu(false);
+    window.addEventListener('resize', place);
+    document.addEventListener('mousedown', off);
+    document.addEventListener('keydown', esc);
+    return () => {
+      window.removeEventListener('resize', place);
+      document.removeEventListener('mousedown', off);
+      document.removeEventListener('keydown', esc);
+    };
+  }, [menu, setMenu]);
   const tab = (t, label, icon) => {
     const n = t === 'notes' ? unread : badges[t] || 0;
     return (
@@ -53,11 +76,11 @@ export function Header({ me, theme, setTheme, view, setView, setMenu, menu, unre
               )}
             </Ic>
           </button>
-          <button className="avbtn" aria-label="Account menu" onClick={() => setMenu(!menu)}>
+          <button ref={avRef} className="avbtn" aria-label="Account menu" aria-expanded={menu} onClick={() => setMenu(!menu)}>
             <Avatar size={40} user={me} />
           </button>
-          {menu && (
-            <div className="drop acct" role="menu">
+          {menu && pos && createPortal(
+            <div className="drop acct" role="menu" style={{ top: pos.top, right: pos.right }}>
               <button className="acct-me" role="menuitem" onClick={() => { open(me.username); setMenu(false); }}>
                 <Avatar size={40} user={me} />
                 <span className="acct-who">
@@ -76,7 +99,8 @@ export function Header({ me, theme, setTheme, view, setView, setMenu, menu, unre
                 <Ic d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9" size={18} />
                 Log out
               </button>
-            </div>
+            </div>,
+            document.body
           )}
         </div>
       </div>

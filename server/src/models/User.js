@@ -23,6 +23,7 @@ module.exports = model('User', new Schema({
   coverType: { type: String, default: '' },
   hasCover: { type: Boolean, default: false },
   coverV: { type: Number, default: 0 },
+  seen: { feed: Date, events: Date, lost: Date, help: Date }, // last visit, for the icon counts
   following: [id('User')],
   followers: [id('User')],
 }, { timestamps: true }));

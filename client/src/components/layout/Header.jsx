@@ -3,23 +3,27 @@ import { Logo } from '../ui/Logo';
 import { Avatar } from '../ui/Avatar';
 import { Ic, ICON_PATHS } from '../ui/Icon';
 
-export function Header({ me, theme, setTheme, view, setView, setMenu, menu, unread, open }) {
-  const tab = (t, label, icon) => (
+export function Header({ me, theme, setTheme, view, setView, setMenu, menu, unread, badges, onVisit, open }) {
+  const go = (t) => { setView({ t }); setMenu(false); onVisit(); };
+  const tab = (t, label, icon) => {
+    const n = t === 'notes' ? unread : badges[t] || 0;
+    return (
     <button
       className={'tab' + (view.t === t || (t === 'events' && view.t === 'event') ? ' active' : '')}
       title={label}
-      aria-label={label}
-      onClick={() => { setView({ t }); setMenu(false); }}
+      aria-label={n ? `${label}, ${n} new` : label}
+      onClick={() => go(t)}
     >
       <Ic d={icon} size={26} />
-      {t === 'notes' && unread > 0 && <span className="badge">{unread}</span>}
+      {n > 0 && <span className="badge">{n > 99 ? '99+' : n}</span>}
     </button>
-  );
+    );
+  };
 
   return (
     <header className="top">
       <div className="topin">
-        <button className="logobtn" aria-label="Go to feed" onClick={() => { setView({ t: 'feed' }); setMenu(false); }}>
+        <button className="logobtn" aria-label="Go to feed" onClick={() => go('feed')}>
           <Logo />
         </button>
         <nav className="tabs">

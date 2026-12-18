@@ -22,6 +22,8 @@ export default function App() {
   const [menu, setMenu] = useState(false);
   const [prof, setProf] = useState(null);
   const [unread, setUnread] = useState(0);
+  const [badges, setBadges] = useState({});
+  const [visit, setVisit] = useState(0); // bumped on each tab press, so the page reloads
   const [theme, setTheme] = useState(() =>
     localStorage.theme || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
   );
@@ -35,16 +37,27 @@ export default function App() {
       : setReady(true);
   }, []);
 
-  // keep the bell count fresh while the app is open
+  // keep the icon counts fresh while the app is open
   useEffect(() => {
     if (!me) return;
     const t = setInterval(() => {
+      api('/badges').then(setBadges).catch(() => {});
       api('/notifications')
         .then((n) => setUnread(n.filter((x) => !x.read).length))
         .catch(() => {});
-    }, 30000);
+    }, 15000);
     return () => clearInterval(t);
   }, [me]);
+
+  // opening a section marks it as seen
+  useEffect(() => {
+    if (!me) return;
+    const section = view.t === 'event' ? 'events' : view.t;
+    const marked = ['feed', 'events', 'lost', 'help'].includes(section)
+      ? api('/badges/' + section, 'POST').catch(() => {})
+      : Promise.resolve();
+    marked.then(() => api('/badges')).then(setBadges).catch(() => {});
+  }, [me, view.t, visit]);
 
   useEffect(() => {
     if (!me) return;
@@ -78,9 +91,11 @@ export default function App() {
         setMenu={setMenu}
         menu={menu}
         unread={unread}
+        badges={badges}
+        onVisit={() => setVisit((v) => v + 1)}
         open={open}
       />
-      <div className="grid">
+      <div className="grid" key={visit}>
         {view.t === 'lost' ? (
           <LostFound me={me} open={open} focus={view.focus} />
         ) : view.t === 'help' ? (

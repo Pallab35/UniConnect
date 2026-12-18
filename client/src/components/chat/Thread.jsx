@@ -2,6 +2,8 @@ import { useState, useEffect, useRef } from 'react';
 import { api } from '../../utils/api';
 import { getSocket, useSocket } from './socket';
 import { Face } from './Chat';
+import { EMOJIS, prepare, sizeText, ChatImg, FileCard } from './Attach';
+import './chat2.css';
 
 // one tick = sent, two grey ticks = delivered, two blue ticks = seen
 export const Ticks = ({ m }) => {
@@ -14,6 +16,9 @@ export function Thread({ c, open, me, back, close }) {
   const [text, setText] = useState('');
   const [typing, setTyping] = useState(false);
   const [err, setErr] = useState('');
+  const [pending, setPending] = useState(null); // photo or file waiting to be sent
+  const [pick, setPick] = useState(null); // message whose emoji picker is open
+  const [busy, setBusy] = useState(false);
   const end = useRef(null);
   const stop = useRef(null);
   const hide = useRef(null);
@@ -43,6 +48,7 @@ export function Thread({ c, open, me, back, close }) {
   });
   useSocket('delivered', (d) => d.conn === c._id && markMine({ delivered: true }));
   useSocket('seen', (d) => d.conn === c._id && markMine({ delivered: true, read: true }));
+  useSocket('reaction', (d) => d.conn === c._id && setMsgs((l) => l.map((m) => (m._id === d.id ? { ...m, reactions: d.reactions } : m))));
   useSocket('typing', (d) => {
     if (d.id !== c._id) return;
     setTyping(d.on);
@@ -57,17 +63,33 @@ export function Thread({ c, open, me, back, close }) {
     stop.current = setTimeout(() => { signal(false); lastSent.current = 0; }, 2000);
   };
 
+  const choose = async (e) => {
+    const f = e.target.files[0];
+    e.target.value = '';
+    if (!f) return;
+    try { setPending(await prepare(f)); setErr(''); } catch (x) { setErr(x.message); }
+  };
+
+  const react = (m, emoji) => {
+    setPick(null);
+    api(`/chat/${c._id}/messages/${m._id}/react`, 'POST', { emoji }).catch((x) => setErr(x.message));
+  };
+
   const send = async (e) => {
     e.preventDefault();
     const t = text.trim();
-    if (!t) return;
+    const att = pending;
+    if ((!t && !att) || busy) return;
     setText('');
+    setPending(null);
+    setBusy(true);
     setErr('');
     clearTimeout(stop.current);
     signal(false);
     lastSent.current = 0;
-    try { add([await api(`/chat/${c._id}/messages`, 'POST', { text: t })]); }
-    catch (x) { setText(t); setErr(x.message); }
+    try { add([await api(`/chat/${c._id}/messages`, 'POST', { text: t, file: att && { name: att.name, data: att.data } })]); }
+    catch (x) { setText(t); setPending(att); setErr(x.message); }
+    setBusy(false);
   };
 
   const lastMine = [...msgs].reverse().find((m) => m.from === me._id);
@@ -83,25 +105,64 @@ export function Thread({ c, open, me, back, close }) {
         </button>
         {close && <button className="ch-x" aria-label="Close messages" onClick={close}>{'\u00d7'}</button>}
       </div>
-      <div className="ch-msgs">
+      <div className="ch-msgs" onClick={() => setPick(null)}>
         {msgs.length === 0 && <p className="ch-empty">Say hello to {c.user.name.split(' ')[0]}!</p>}
-        {msgs.map((m) => (
-          <div key={m._id} className={'ch-msg' + (m.from === me._id ? ' me' : '')}>
-            {m.text}
-            <small>
-              {new Date(m.createdAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
-              {m.from === me._id && <Ticks m={m} />}
-            </small>
-          </div>
-        ))}
+        {msgs.map((m) => {
+          const mine = m.from === me._id;
+          const groups = (m.reactions || []).reduce((g, r) => ({ ...g, [r.emoji]: [...(g[r.emoji] || []), r.by] }), {});
+          return (
+            <div key={m._id} className={'ch-wrap' + (mine ? ' me' : '')}>
+              <div className="ch-line">
+                <div className={'ch-msg' + (mine ? ' me' : '') + (m.hasFile ? ' media' : '')}>
+                  {m.hasFile && (m.file.type.startsWith('image/') ? <ChatImg conn={c._id} m={m} /> : <FileCard conn={c._id} m={m} />)}
+                  {m.text && <span className="ch-cap">{m.text}</span>}
+                  <small>
+                    {new Date(m.createdAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
+                    {mine && <Ticks m={m} />}
+                  </small>
+                </div>
+                <button type="button" className="ch-rbtn" aria-label="React to message" onClick={(e) => { e.stopPropagation(); setPick(pick === m._id ? null : m._id); }}>{'☺'}</button>
+              </div>
+              {pick === m._id && (
+                <div className="ch-picker" onClick={(e) => e.stopPropagation()}>
+                  {EMOJIS.map((em) => <button key={em} type="button" onClick={() => react(m, em)}>{em}</button>)}
+                </div>
+              )}
+              {Object.keys(groups).length > 0 && (
+                <div className="ch-reacts">
+                  {Object.entries(groups).map(([em, by]) => (
+                    <button key={em} type="button" className={by.includes(me._id) ? 'on' : ''} onClick={(e) => { e.stopPropagation(); react(m, em); }}>
+                      {em}{by.length > 1 && ' ' + by.length}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          );
+        })}
         {lastMine && <div className="ch-status">{lastMine.read ? 'Seen' : lastMine.delivered ? 'Delivered' : 'Sent'}</div>}
         {typing && <div className="ch-msg ch-dots" role="status" aria-label={`${c.user.name} is typing`}><i /><i /><i /></div>}
         <div ref={end} />
       </div>
       {err && <p className="ch-err">{err}</p>}
+      {pending && (
+        <div className="ch-pending">
+          {pending.image ? <img src={pending.data} alt="Selected" /> : <span className="ch-ficon">{'\u{1F4C4}'}</span>}
+          <span className="ch-grow"><b>{pending.name}</b><span>{sizeText(pending.size)}</span></span>
+          <button type="button" aria-label="Remove attachment" onClick={() => setPending(null)}>{'\u00d7'}</button>
+        </div>
+      )}
       <form className="ch-form" onSubmit={send}>
+        <label className="ch-attach" title="Send a photo" aria-label="Send a photo">
+          {'\u{1F5BC}'}
+          <input className="ch-hide" type="file" accept="image/*" onChange={choose} />
+        </label>
+        <label className="ch-attach" title="Send a file" aria-label="Send a file">
+          {'\u{1F4CE}'}
+          <input className="ch-hide" type="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.zip" onChange={choose} />
+        </label>
         <input autoFocus maxLength={1000} placeholder="Type a message" aria-label="Type a message" value={text} onChange={type} />
-        <button className="ch-send" disabled={!text.trim()} aria-label="Send">{'\u27A4'}</button>
+        <button className="ch-send" disabled={(!text.trim() && !pending) || busy} aria-label="Send">{'\u27A4'}</button>
       </form>
     </>
   );

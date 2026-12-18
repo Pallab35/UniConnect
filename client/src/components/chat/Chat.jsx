@@ -63,7 +63,7 @@ export function Chat({ me, open, close }) {
               <Face user={c.user} online={c.online} />
               <span className="ch-grow">
                 <b>{c.user.name}</b>
-                <span className={'ch-prev' + (c.unread ? ' new' : '')}>{mine && <>{'You: '}</>}{c.last?.text || 'Say hello'}</span>
+                <span className={'ch-prev' + (c.unread ? ' new' : '')}>{mine && <>{'You: '}</>}{c.last ? c.last.text || (c.last.hasFile ? (c.last.file.type.startsWith('image/') ? '\u{1F4F7} Photo' : '\u{1F4CE} ' + c.last.file.name) : '') : 'Say hello'}</span>
               </span>
               {mine && <Ticks m={c.last} />}
               {c.unread > 0 && <span className="ch-count">{c.unread}</span>}

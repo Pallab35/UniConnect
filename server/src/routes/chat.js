@@ -7,6 +7,15 @@ const { PUB } = require('../utils/helpers');
 const { emit, isOnline } = require('../socket');
 
 router.use(auth);
+
+const FILE_MAX = 1024 * 1024;
+const IMAGES = ['image/jpeg', 'image/png', 'image/webp'];
+const FILE_TYPES = [...IMAGES, 'application/pdf', 'text/plain', 'text/csv', 'application/zip', 'application/msword',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'application/vnd.ms-excel',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'application/vnd.ms-powerpoint',
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation'];
+const EMOJIS = ['\u{1F44D}', '\u2764\uFE0F', '\u{1F602}', '\u{1F62E}', '\u{1F622}', '\u{1F64F}'];
+const pub = (m) => { const o = m.toObject(); delete o.data; return o; };
 const other = (c, me) => (String(c.from._id || c.from) === String(me) ? c.to : c.from);
 const changed = (c) => [c.from, c.to].forEach((u) => emit(u, 'chat:changed'));
 
@@ -65,11 +74,51 @@ router.get('/:id/messages', accepted(async (req, res, c) => {
 
 router.post('/:id/messages', accepted(async (req, res, c) => {
   const text = String(req.body.text || '').trim().slice(0, 1000);
-  if (!text) return res.status(400).json({ error: 'Write a message first' });
+  let file = null;
+  if (req.body.file) {
+    const m = /^data:([^;]+);base64,([A-Za-z0-9+/=]+)$/.exec(req.body.file.data || '');
+    if (!m || !FILE_TYPES.includes(m[1])) return res.status(400).json({ error: 'This file type is not allowed' });
+    const buf = Buffer.from(m[2], 'base64');
+    if (buf.length > FILE_MAX) return res.status(400).json({ error: 'Files can be up to 1 MB' });
+    file = { buf, type: m[1], name: String(req.body.file.name || 'file').slice(0, 120) };
+  }
+  if (!text && !file) return res.status(400).json({ error: 'Write a message or add a file' });
   const to = other(c, req.user._id);
-  const msg = await Message.create({ conn: c._id, from: req.user._id, text, delivered: isOnline(to) });
-  [c.from, c.to].forEach((u) => emit(u, 'message', msg));
-  res.json(msg);
+  const msg = await Message.create({
+    conn: c._id, from: req.user._id, text, delivered: isOnline(to),
+    ...(file && { hasFile: true, file: { name: file.name, type: file.type, size: file.buf.length }, data: file.buf }),
+  });
+  const out = pub(msg);
+  [c.from, c.to].forEach((u) => emit(u, 'message', out));
+  res.json(out);
+}));
+
+// photos and files are private: only the two people in the chat can open them
+router.get('/:id/messages/:mid/file', accepted(async (req, res, c) => {
+  const m = await Message.findOne({ _id: req.params.mid, conn: c._id }).select('+data');
+  if (!m || !m.data) return res.sendStatus(404);
+  const inline = IMAGES.includes(m.file.type);
+  res.set({
+    'Content-Type': m.file.type,
+    'X-Content-Type-Options': 'nosniff',
+    'Cache-Control': 'private, max-age=3600',
+    'Content-Disposition': `${inline ? 'inline' : 'attachment'}; filename*=UTF-8''${encodeURIComponent(m.file.name)}`,
+  }).send(m.data);
+}));
+
+router.post('/:id/messages/:mid/react', accepted(async (req, res, c) => {
+  const { emoji } = req.body;
+  if (!EMOJIS.includes(emoji)) return res.status(400).json({ error: 'Unknown reaction' });
+  const m = await Message.findOne({ _id: req.params.mid, conn: c._id });
+  if (!m) return res.sendStatus(404);
+  const mineNow = m.reactions.find((x) => String(x.by) === String(req.user._id));
+  const remove = mineNow?.emoji === emoji; // the same emoji again takes it back
+  m.reactions = m.reactions.filter((x) => String(x.by) !== String(req.user._id));
+  if (!remove) m.reactions.push({ by: req.user._id, emoji });
+  await m.save();
+  const d = { conn: String(c._id), id: String(m._id), reactions: m.reactions };
+  [c.from, c.to].forEach((u) => emit(u, 'reaction', d));
+  res.json(d);
 }));
 
 router.post('/:id/read', accepted(async (req, res, c) => {

@@ -4,7 +4,11 @@ const id = (ref) => ({ type: Schema.Types.ObjectId, ref, required: true });
 module.exports = model('Message', new Schema({
   conn: { ...id('Connection'), index: true },
   from: id('User'),
-  text: { type: String, required: true, maxlength: 1000 },
+  text: { type: String, default: '', maxlength: 1000 },
+  hasFile: { type: Boolean, default: false },
+  file: { name: String, type: String, size: Number },
+  data: { type: Buffer, select: false },
+  reactions: [{ _id: false, by: { type: Schema.Types.ObjectId, ref: 'User' }, emoji: String }],
   delivered: { type: Boolean, default: false },
   read: { type: Boolean, default: false },
 }, { timestamps: true }));

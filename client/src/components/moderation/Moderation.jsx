@@ -1,6 +1,8 @@
 import { useState, useEffect } from 'react';
 import { api } from '../../utils/api';
 import { ago } from '../../utils/format';
+
+const since = (d) => (ago(d) === 'now' ? 'just now' : ago(d) + ' ago');
 import { SkPosts, SkRows } from '../ui/Skeleton';
 import { Avatar } from '../ui/Avatar';
 import { Ic, ICON_PATHS } from '../ui/Icon';
@@ -45,7 +47,7 @@ function QueueItem({ it, open, decide }) {
           <span className="ptext">
             <b>{it.author ? it.author.name : 'Deleted user'}</b>
             <span className="mute">
-              {it.kind === 'comment' ? 'Commented' : 'Posted'} {ago(it.createdAt)} ago
+              {it.kind === 'comment' ? 'Commented' : 'Posted'} {since(it.createdAt)}
             </span>
           </span>
         </button>
@@ -117,7 +119,7 @@ function Queue({ items, open, reload }) {
           ))}
         </div>
       </div>
-      <input className="md-search" placeholder="Search by author, username or text" value={q} onChange={(e) => setQ(e.target.value)} />
+      <input className="md-find md-search" type="search" placeholder="Search by author, username or text" value={q} onChange={(e) => setQ(e.target.value)} />
       <button className="link md-switch" onClick={() => setDone(!done)}>
         {done ? '← Back to the review queue' : 'Show resolved items →'}
       </button>
@@ -150,7 +152,7 @@ function UserSearch({ open }) {
   return (
     <div className="card">
       <h3 className="side">Find users</h3>
-      <input placeholder="Search by name, username, email or department" value={q} onChange={(e) => setQ(e.target.value)} />
+      <input className="md-find" type="search" placeholder="Search by name, username, email or department" value={q} onChange={(e) => setQ(e.target.value)} />
       <div className="md-filters md-roles">
         {ROLES.map(([k, t]) => (
           <button key={k} className={r === k ? 'on' : ''} onClick={() => setR(k)}>{t}</button>
@@ -230,7 +232,7 @@ function Stats({ open }) {
             <Avatar size={34} user={u} />
             <span className="ptext grow">
               <b>{u.name}</b>
-              <span className="mute">@{u.username} · joined {ago(u.createdAt)} ago</span>
+              <span className="mute">@{u.username} · joined {since(u.createdAt)}</span>
             </span>
             <span className={'md-role ' + u.role}>{u.role}</span>
           </button>
@@ -309,12 +311,18 @@ function Invites({ open, onChange }) {
       </div>
       <div className="card">
         <h3 className="side">Search and invite</h3>
-        <div className="row md-invite">
-          <input className="grow" placeholder="Search by name, username or email" value={q} onChange={(e) => setQ(e.target.value)} />
-          <select value={role} onChange={(e) => setRole(e.target.value)} aria-label="Role to offer">
-            <option value="admin">as Admin</option>
-            <option value="moderator">as Moderator</option>
-          </select>
+        <input
+          className="md-find"
+          type="search"
+          placeholder="Search by name, username, email or department"
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+        />
+        <div className="md-filters md-roles" role="group" aria-label="Role to offer">
+          <span className="mute">Invite as</span>
+          {[['admin', 'Admin'], ['moderator', 'Moderator']].map(([k, t]) => (
+            <button key={k} className={role === k ? 'on' : ''} onClick={() => { setRole(k); setConfirm(null); }}>{t}</button>
+          ))}
         </div>
         {msg[1] && <p className={msg[0] === 'err' ? 'err' : 'md-okmsg'}>{msg[1]}</p>}
         {confirm && (
@@ -363,7 +371,7 @@ function Invites({ open, onChange }) {
               <span className="ptext">
                 <b>{inv.to ? inv.to.name : 'Deleted user'}</b>
                 <span className="mute">
-                  as {inv.role} · by {inv.from ? inv.from.name : 'unknown'} · {ago(inv.createdAt)} ago
+                  as {inv.role} · by {inv.from ? inv.from.name : 'unknown'} · {since(inv.createdAt)}
                 </span>
               </span>
             </button>

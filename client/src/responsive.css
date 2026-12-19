@@ -249,7 +249,8 @@ html[data-theme] .msearch .results { position: absolute; left: 12px; right: 12px
   html[data-theme] .top { background-color: #fff; }
   html[data-theme='dark'] .top { background-color: #161a28; }
   /* profile: the profile card first, the About card after it */
-  html[data-theme] .grid:has(.pcard) > main { order: -1; }
+  html[data-theme] .about-inline { display: block; }
+  html[data-theme] .grid:has(.pcard) > .left { display: none; } /* About is shown inside the profile instead */
   /* admin / moderator panel: sections as a row of chips */
   html[data-theme] .md-nav { flex-direction: row; align-items: center; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 8px; }
   html[data-theme] .md-nav::-webkit-scrollbar { display: none; }
@@ -263,8 +264,8 @@ html[data-theme] .msearch .results { position: absolute; left: 12px; right: 12px
   html[data-theme] .ptop button { flex: none; white-space: nowrap; }
   html[data-theme] .pstats { gap: 10px 16px; }
   /* file pickers look like buttons */
-  html[data-theme] input[type='file'] { width: 100%; max-width: 100%; font-size: 14px; }
-  html[data-theme] input[type='file']::file-selector-button { margin-right: 10px; border: 1px solid var(--g-line); border-radius: 999px; padding: 7px 14px;
+  html[data-theme] input[type='file']:not(.sr) { width: 100%; max-width: 100%; font-size: 14px; }
+  html[data-theme] input[type='file']:not(.sr)::file-selector-button { margin-right: 10px; border: 1px solid var(--g-line); border-radius: 999px; padding: 7px 14px;
     background: var(--g-field); color: inherit; font: inherit; font-weight: 600; }
   /* team cards: actions on one line each, wrapping as whole buttons */
   html[data-theme] .card .row:has(> .primary, > .link) { flex-wrap: wrap; gap: 6px 14px; }
@@ -278,4 +279,35 @@ html[data-theme] .msearch .results { position: absolute; left: 12px; right: 12px
   html[data-theme] .eform, html[data-theme] .lf-dialog form { padding: 14px; }
   /* keep the last card clear of the chat button */
   html[data-theme] .grid > main { padding-bottom: 64px; }
+}
+
+.about-inline { display: none; }
+/* nothing may make the page slide sideways on a phone */
+html[data-theme] body { overflow-x: clip; }
+html[data-theme] .sr { position: absolute; width: 1px !important; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
+.hf-quick::-webkit-scrollbar, .hf-tabs::-webkit-scrollbar { display: none; }
+
+/* ---------- Install as an app (PWA) ---------- */
+.pwa-card { position: fixed; z-index: 1200; left: 50%; transform: translateX(-50%); bottom: 24px; width: min(440px, calc(100% - 24px));
+  display: flex; align-items: center; gap: 12px; padding: 14px; border-radius: 20px; background: #fff; color: var(--ink, #14182b);
+  border: 1px solid rgba(26, 124, 255, 0.18); box-shadow: 0 18px 48px rgba(20, 30, 70, 0.28); animation: r-fade 0.3s ease both; }
+html[data-theme='dark'] .pwa-card { background: #1e2232; color: #e9ecf6; border-color: rgba(255, 255, 255, 0.1); }
+.pwa-card img { flex: none; border-radius: 12px; }
+.pwa-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: 13px; line-height: 1.35; }
+.pwa-text > b { font-size: 15px; }
+.pwa-share { display: inline-flex; vertical-align: -3px; color: #1a7cff; }
+.pwa-btns { flex: none; display: flex; flex-direction: column; align-items: stretch; gap: 4px; }
+.pwa-btns .primary { padding: 8px 16px; border-radius: 999px; }
+@media (max-width: 1024px) { .pwa-card { bottom: calc(100px + env(safe-area-inset-bottom)); } }
+/* installed app: room for the phone's status bar */
+@media (display-mode: standalone) { html[data-theme] .top { padding-top: env(safe-area-inset-top); } }
+html[data-theme] body:has(.authpage) .pwa-card { bottom: 16px; }
+
+/* ---------- Open post / item / people pop-ups: the page behind does not scroll ---------- */
+html:has(dialog[open]), html:has(dialog[open]) body { overflow: hidden; overscroll-behavior: none; }
+dialog[open] { overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+@media (max-width: 700px) {
+  /* full-screen chat on phones locks the page too */
+  html:has(.ch-panel), html:has(.ch-panel) body { overflow: hidden; overscroll-behavior: none; }
+  .ch-panel { overscroll-behavior: contain; }
 }

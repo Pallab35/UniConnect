@@ -131,6 +131,10 @@ export function Profile({ username, me, setMe, open, onUser }) {
           </div>
         </div>
       </div>
+      {/* phones and tablets: About sits right under the profile card (on wide screens it is in the left column) */}
+      <div className="about-inline">
+        <About u={u} />
+      </div>
       {list && (
         <PeopleList
           key={list + u._id}

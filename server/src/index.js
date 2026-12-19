@@ -140,7 +140,12 @@ app.get("/api/photo/:collection/:id", async (req, res) =>
 // so the site, the API and Socket.IO all live on one address.
 const CLIENT = path.join(__dirname, "..", "..", "client", "dist");
 if (require("fs").existsSync(path.join(CLIENT, "index.html"))) {
-  app.use(express.static(CLIENT, { index: false, maxAge: "1h" }));
+  app.use(express.static(CLIENT, {
+    index: false,
+    maxAge: "1h",
+    // the service worker and app manifest must always be fresh so app updates reach installed phones
+    setHeaders: (res, file) => /(sw\.js|manifest\.webmanifest)$/.test(file) && res.setHeader("Cache-Control", "no-cache"),
+  }));
   app.get(/^\/(?!api\/|api$|uploads\/|socket\.io\/).*/, (req, res) => res.sendFile(path.join(CLIENT, "index.html")));
   console.log("Serving the client from client/dist");
 }

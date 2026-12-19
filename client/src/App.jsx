@@ -79,6 +79,12 @@ export default function App() {
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
+    // the phone status bar and installed-app title bar follow the chosen theme
+    document.querySelectorAll('meta[name="theme-color"]').forEach((m) => {
+      m.removeAttribute('media');
+      m.content = theme === 'dark' ? '#161a28' : '#ffffff';
+    });
+    document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]')?.setAttribute('content', theme === 'dark' ? 'black' : 'default');
     localStorage.theme = theme;
   }, [theme]);
 

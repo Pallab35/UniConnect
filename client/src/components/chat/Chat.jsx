@@ -29,7 +29,8 @@ export function Chat({ me, open, close }) {
     const t = setInterval(() => tick((n) => n + 1), 60000); // keep "5m ago" current
     return () => clearInterval(t);
   }, []);
-  const [sel, setSel] = useState(() => sessionStorage.chat || null);
+  // phones open on the chat list; wider screens reopen the last conversation
+  const [sel, setSel] = useState(() => (window.matchMedia('(max-width: 760px)').matches ? null : sessionStorage.chat || null));
   const pick = (id) => { sessionStorage.chat = id || ''; setSel(id); };
   const act = async (path, method = 'POST') => {
     try { await api(path, method); } catch (x) { window.alert(x.message); }

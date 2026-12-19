@@ -34,7 +34,7 @@ export function HelpPage({ me, open, focus }) {
     <>
       <aside className="left">
         <SearchBar open={open} />
-        <div className="card">
+        <div className="card hp-courses">
           <h3 className="side">Courses</h3>
           {[['', items.length], ...Object.entries(counts).sort()].map(([c, n]) => (
             <button key={c} className={'hp-course' + (course === c ? ' on' : '')} aria-pressed={course === c} onClick={() => { setOnly(null); setCourse(c); }}>

@@ -29,12 +29,14 @@ export function Header({ me, theme, setTheme, view, setView, setMenu, menu, unre
       document.removeEventListener('keydown', esc);
     };
   }, [menu, setMenu]);
-  const tab = (t, label, icon) => {
+  // short: the label under the icon in the phone tab bar
+  const tab = (t, label, icon, short = label) => {
     const n = t === 'notes' ? unread : badges[t] || 0;
     return (
     <button
       className={'tab' + (view.t === t || (t === 'events' && view.t === 'event') ? ' active' : '')}
       title={label}
+      data-short={short}
       aria-label={n ? `${label}, ${n} new` : label}
       onClick={() => go(t)}
     >
@@ -53,8 +55,8 @@ export function Header({ me, theme, setTheme, view, setView, setMenu, menu, unre
         <nav className="tabs">
           {tab('feed', 'Home', ICON_PATHS.home)}
           {tab('events', 'Events', ICON_PATHS.cal)}
-          {tab('lost', 'Lost & Found', ICON_PATHS.lost)}
-          {tab('help', 'Academic Help', ICON_PATHS.help)}
+          {tab('lost', 'Lost & Found', ICON_PATHS.lost, 'Lost')}
+          {tab('help', 'Academic Help', ICON_PATHS.help, 'Help')}
           <ChatTab me={me} open={open} />
           {tab('notes', 'Alerts', ICON_PATHS.bell)}
         </nav>

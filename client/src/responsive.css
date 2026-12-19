@@ -32,7 +32,7 @@ html[data-theme] button, html[data-theme] label, html[data-theme] select { touch
   html[data-theme] .tab svg { flex: none; width: 24px; height: 24px; }
   html[data-theme] .tab::before { content: none; }
   html[data-theme] .tab::after {
-    content: attr(title); position: static; inset: auto; width: auto; height: auto; background: none; border: 0; transform: none;
+    content: attr(data-short); position: static; inset: auto; width: auto; height: auto; background: none; border: 0; transform: none;
     max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 10px; font-weight: 600; line-height: 1;
   }
   html[data-theme] .tab .badge { position: absolute; top: 2px; right: auto; left: calc(50% + 6px); }
@@ -116,7 +116,7 @@ html[data-theme] button, html[data-theme] label, html[data-theme] select { touch
 
 /* Search results float above every card next to them */
 html[data-theme] .grid > .left { z-index: 40; }
-@media (max-width: 1024px) { html[data-theme] .grid > .left { position: relative; } }
+@media (max-width: 1024px) { html[data-theme] .grid > .left { position: relative; top: auto; } } /* top:auto: no 72px push-down over the next card */
 html[data-theme] .search { position: relative; z-index: 60; }
 html[data-theme] .results { z-index: 61; background-color: #fff; background-image: none; -webkit-backdrop-filter: none; backdrop-filter: none;
   box-shadow: 0 14px 40px rgba(20, 30, 70, 0.22); max-height: 60vh; overflow-y: auto; }
@@ -185,3 +185,42 @@ html[data-theme] .sr-clear { flex: none; display: grid; place-items: center; wid
   html[data-theme] .sr-row { min-height: 58px; padding: 10px; }
   .sr-text b { font-size: 16px; }
 }
+
+/* ---------- Phone layout fixes ---------- */
+@media (max-width: 1024px) {
+  /* side columns sit in the normal page flow: no sticky offset, no overlap with the page header */
+  html[data-theme] .grid > aside { top: auto; }
+  html[data-theme] .grid { margin-top: 10px; }
+  /* the top bar stays above page cards (and the search box) while scrolling */
+  html[data-theme] .top { z-index: 200; }
+}
+
+@media (max-width: 760px) {
+  /* Lost & Found filters: one compact card (category chips scroll sideways, two selects side by side) */
+  html[data-theme] .lf-filters { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; padding: 12px; }
+  html[data-theme] .lf-filters h3, html[data-theme] .lf-filters > div.sub { display: none; }
+  html[data-theme] .lf-filters .tags { grid-column: 1 / -1; display: flex; flex-wrap: nowrap; gap: 6px; overflow-x: auto; scrollbar-width: none; margin: 0; padding: 2px; }
+  html[data-theme] .lf-filters .tags::-webkit-scrollbar { display: none; }
+  html[data-theme] .lf-filters .tags .tag { flex: none; white-space: nowrap; }
+  html[data-theme] .lf-filters label.sub { margin: 0; padding: 0; border: 0; font-size: 12px; min-width: 0; }
+  html[data-theme] .lf-filters select { width: 100%; margin-top: 4px; padding: 8px 10px; }
+
+  /* Lost & Found tabs: one line, scroll sideways if needed */
+  html[data-theme] .lf-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; gap: 6px; padding: 6px; }
+  html[data-theme] .lf-tabs::-webkit-scrollbar { display: none; }
+  html[data-theme] .lf-tabs button { flex: 1 0 auto; white-space: nowrap; padding: 8px 14px; min-height: 38px; line-height: 1.2; }
+
+  /* Academic Help courses: a row of chips instead of a tall list */
+  html[data-theme] .hp-courses { display: flex; flex-wrap: nowrap; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 10px; }
+  html[data-theme] .hp-courses::-webkit-scrollbar { display: none; }
+  html[data-theme] .hp-courses h3 { display: none; }
+  html[data-theme] .hp-courses .hp-course { flex: none; width: auto; gap: 6px; white-space: nowrap; border-radius: 999px; padding: 6px 8px 6px 12px; border: 1px solid var(--g-line); background-color: var(--g-field); }
+  html[data-theme] .hp-courses .hp-course.on { border-color: var(--g-accent); background-color: var(--g-tint); }
+
+  /* page header cards: title and button never squeeze each other */
+  html[data-theme] .lf-top { gap: 10px; }
+  html[data-theme] .lf-top h2 { font-size: 20px; }
+}
+
+/* phones: no two-finger zoom (the layout is made for the screen size) */
+html[data-theme] { touch-action: pan-x pan-y; }

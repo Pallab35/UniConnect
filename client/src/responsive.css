@@ -311,3 +311,27 @@ dialog[open] { overscroll-behavior: contain; -webkit-overflow-scrolling: touch; 
   html:has(.ch-panel), html:has(.ch-panel) body { overflow: hidden; overscroll-behavior: none; }
   .ch-panel { overscroll-behavior: contain; }
 }
+
+/* ---------- Home composer and top bar logo on phones ---------- */
+/* the Post button never squeezes: the text field shrinks instead */
+html[data-theme] .hf-composer .crow { display: flex; align-items: center; gap: 10px; min-width: 0; }
+html[data-theme] .hf-composer .crow input { flex: 1 1 auto; min-width: 0; }
+html[data-theme] .hf-composer .crow .primary { flex: none; white-space: nowrap; padding: 10px 18px; }
+
+@media (max-width: 760px) {
+  /* quick actions: equal columns, icon above the label, no sideways scroll */
+  html[data-theme] .hf-quick { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 6px; overflow: visible; flex-wrap: initial; }
+  html[data-theme] .hf-chip { flex-direction: column; justify-content: center; gap: 3px; min-width: 0; padding: 7px 4px; border-radius: 14px;
+    font-size: 12px; line-height: 1.15; text-align: center; white-space: normal; }
+  html[data-theme] .hf-chip svg { flex: none; }
+
+  /* full logo: the U mark plus the UniConnect name */
+  html[data-theme] .topin .brand > span { display: inline; }
+  html[data-theme] .topin .brand { font-size: 21px; gap: 7px; white-space: nowrap; }
+}
+@media (max-width: 360px) { html[data-theme] .topin .brand { font-size: 18px; } }
+@media (max-width: 400px) {
+  /* feed tabs: all four fit without scrolling */
+  html[data-theme] .hf-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px; overflow: visible; }
+  html[data-theme] .hf-tabs button { padding: 8px 2px; font-size: 14px; min-width: 0; }
+}

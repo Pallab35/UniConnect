@@ -174,3 +174,8 @@ All routes start with `/api` and, except login, registration and images, need an
 ## Team
 
 CSE 327, Section 07, Fall 2026 · Pallab Biswas · Md Yeasin Hossain
+
+## Copyright
+
+© 2026 UniConnect  
+Authors: Md Yeasin Hossain, Pallab Biswas

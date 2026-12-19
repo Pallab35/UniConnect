@@ -5,6 +5,7 @@ import { Avatar } from '../ui/Avatar';
 import { ChatTab } from '../chat/ChatTab';
 import { Ic, ICON_PATHS } from '../ui/Icon';
 import { SearchBar } from '../search/SearchBar';
+import { Copyright } from '../ui/Copyright';
 
 export function Header({ me, theme, setTheme, view, setView, setMenu, menu, unread, badges, onVisit, open }) {
   const go = (t) => { setView({ t }); setMenu(false); onVisit(); };
@@ -122,6 +123,8 @@ export function Header({ me, theme, setTheme, view, setView, setMenu, menu, unre
                 <Ic d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9" size={18} />
                 Log out
               </button>
+              <hr className="acct-line" />
+              <Copyright className="acct-copy" />
             </div>,
             document.body
           )}

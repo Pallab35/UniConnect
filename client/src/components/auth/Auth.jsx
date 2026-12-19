@@ -3,6 +3,7 @@ import { Logo } from '../ui/Logo';
 import { Ic } from '../ui/Icon';
 import { GoogleButton } from './GoogleButton';
 import { api } from '../../utils/api';
+import { Copyright } from '../ui/Copyright';
 
 const FEATS = [
   ['Skill-based matching', 'Find teammates with the skills your project needs.', <><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.6a3.5 3.5 0 0 1 0 6.8M21.5 20a6.5 6.5 0 0 0-4-6" /></>],
@@ -58,6 +59,7 @@ export function Auth({ onAuth }) {
           <GoogleButton onAuth={onAuth} onError={setErr} />
           <p className="mute swap">{reg ? 'Already have an account? ' : 'New to UniConnect? '}<button type="button" className="link" onClick={() => switchTo(!reg)}>{reg ? 'Log in' : 'Create an account'}</button></p>
         </form>
+        <Copyright />
       </section>
     </div>
   );

@@ -8,5 +8,10 @@
   },
   "engines": {
     "node": ">=20"
-  }
+  },
+  "author": "Md Yeasin Hossain, Pallab Biswas",
+  "contributors": [
+    "Md Yeasin Hossain",
+    "Pallab Biswas"
+  ]
 }

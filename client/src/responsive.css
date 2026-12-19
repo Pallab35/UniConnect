@@ -335,3 +335,9 @@ html[data-theme] .hf-composer .crow .primary { flex: none; white-space: nowrap; 
   html[data-theme] .hf-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px; overflow: visible; }
   html[data-theme] .hf-tabs button { padding: 8px 2px; font-size: 14px; min-width: 0; }
 }
+
+/* ---------- Copyright ---------- */
+.copyright { margin: 18px auto 0; max-width: 420px; text-align: center; font-size: 12px; line-height: 1.5; color: var(--mute, #6b7285); }
+html[data-theme] .acct-copy { margin: 2px 0 0; padding: 4px 10px 2px; text-align: left; font-size: 11px; }
+@media (max-width: 1024px) { html[data-theme] .formside .copyright { margin-bottom: 8px; } }
+html[data-theme] .formside { flex-direction: column; }

@@ -17,7 +17,7 @@ const Mark = ({ text, q }) => {
   );
 };
 
-export function SearchBar({ open }) {
+export function SearchBar({ open, autoFocus }) {
   const [q, setQ] = useState('');
   const [res, setRes] = useState([]);
   const [show, setShow] = useState(false);
@@ -76,6 +76,7 @@ export function SearchBar({ open }) {
           value={q}
           onChange={(e) => { setQ(e.target.value); setShow(true); }}
           onFocus={() => setShow(true)}
+          autoFocus={autoFocus}
           onKeyDown={keys}
         />
         {q && (

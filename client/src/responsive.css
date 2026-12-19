@@ -224,3 +224,58 @@ html[data-theme] .sr-clear { flex: none; display: grid; place-items: center; wid
 
 /* phones: no two-finger zoom (the layout is made for the screen size) */
 html[data-theme] { touch-action: pan-x pan-y; }
+
+/* ---------- Search in the top bar (phones and tablets) ---------- */
+.srchbtn { display: none; }
+@media (max-width: 1024px) {
+  html[data-theme] .srchbtn { display: inline-flex; align-items: center; justify-content: center; }
+  html[data-theme] .srchbtn.on { color: var(--g-accent-text, var(--brand)); background-color: var(--g-tint); }
+  html[data-theme] .grid .search { display: none; } /* the page copy of the search box; the top bar one replaces it */
+  html[data-theme] .menu { display: flex; align-items: center; gap: 4px; }
+}
+.msearch-wrap { position: fixed; inset: 0; z-index: 1000; background: rgba(15, 18, 40, 0.28); animation: r-fade 0.2s ease both; }
+.msearch { position: absolute; left: 0; right: 0; top: 0; display: flex; align-items: center; gap: 10px;
+  padding: calc(10px + env(safe-area-inset-top)) 12px 10px; background-color: var(--card, #fff);
+  box-shadow: 0 10px 30px rgba(20, 30, 70, 0.2); }
+html[data-theme='dark'] .msearch { background-color: #1e2232; }
+.msearch .search { flex: 1; min-width: 0; display: block !important; }
+html[data-theme] .msearch .search { position: static; }
+html[data-theme] .msearch .results { position: absolute; left: 12px; right: 12px; top: 100%; margin-top: 6px; max-height: 70vh; }
+.msearch-x { flex: none; font-weight: 600; }
+
+/* ---------- Whole-app phone pass ---------- */
+@media (max-width: 1024px) {
+  /* solid top bar so text scrolling under it does not show through */
+  html[data-theme] .top { background-color: #fff; }
+  html[data-theme='dark'] .top { background-color: #161a28; }
+  /* profile: the profile card first, the About card after it */
+  html[data-theme] .grid:has(.pcard) > main { order: -1; }
+  /* admin / moderator panel: sections as a row of chips */
+  html[data-theme] .md-nav { flex-direction: row; align-items: center; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 8px; }
+  html[data-theme] .md-nav::-webkit-scrollbar { display: none; }
+  html[data-theme] .md-navbtn { flex: none; width: auto; white-space: nowrap; border-radius: 999px; padding: 8px 12px; }
+  html[data-theme] .md-badge { flex: none; }
+}
+
+@media (max-width: 760px) {
+  /* profile header */
+  html[data-theme] .ptop h2 { font-size: 21px; overflow-wrap: anywhere; }
+  html[data-theme] .ptop button { flex: none; white-space: nowrap; }
+  html[data-theme] .pstats { gap: 10px 16px; }
+  /* file pickers look like buttons */
+  html[data-theme] input[type='file'] { width: 100%; max-width: 100%; font-size: 14px; }
+  html[data-theme] input[type='file']::file-selector-button { margin-right: 10px; border: 1px solid var(--g-line); border-radius: 999px; padding: 7px 14px;
+    background: var(--g-field); color: inherit; font: inherit; font-weight: 600; }
+  /* team cards: actions on one line each, wrapping as whole buttons */
+  html[data-theme] .card .row:has(> .primary, > .link) { flex-wrap: wrap; gap: 6px 14px; }
+  html[data-theme] .card .row > button { white-space: nowrap; }
+  /* stat tiles and long words never overflow */
+  html[data-theme] .md-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  html[data-theme] .card { overflow-wrap: anywhere; }
+  /* review queue buttons wrap instead of squeezing */
+  html[data-theme] .md-foot { flex-wrap: wrap; row-gap: 8px; }
+  /* dialogs and forms use the full width */
+  html[data-theme] .eform, html[data-theme] .lf-dialog form { padding: 14px; }
+  /* keep the last card clear of the chat button */
+  html[data-theme] .grid > main { padding-bottom: 64px; }
+}

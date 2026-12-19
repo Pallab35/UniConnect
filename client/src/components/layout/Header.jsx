@@ -4,12 +4,21 @@ import { Logo } from '../ui/Logo';
 import { Avatar } from '../ui/Avatar';
 import { ChatTab } from '../chat/ChatTab';
 import { Ic, ICON_PATHS } from '../ui/Icon';
+import { SearchBar } from '../search/SearchBar';
 
 export function Header({ me, theme, setTheme, view, setView, setMenu, menu, unread, badges, onVisit, open }) {
   const go = (t) => { setView({ t }); setMenu(false); onVisit(); };
   // The account menu is drawn on the page body (not inside the blurred top bar),
   // so its own frosted-glass blur works. It lines up under the avatar button.
   const avRef = useRef(null);
+  const [searching, setSearching] = useState(false); // phone/tablet: search opens from the top bar
+  useEffect(() => {
+    if (!searching) return undefined;
+    const esc = (e) => e.key === 'Escape' && setSearching(false);
+    document.addEventListener('keydown', esc);
+    return () => document.removeEventListener('keydown', esc);
+  }, [searching]);
+  useEffect(() => setSearching(false), [view]);
   const [pos, setPos] = useState(null);
   useEffect(() => {
     if (!menu) return undefined;
@@ -62,6 +71,18 @@ export function Header({ me, theme, setTheme, view, setView, setMenu, menu, unre
         </nav>
         <div className="menu">
           <button
+            className={'tbtn srchbtn' + (searching ? ' on' : '')}
+            aria-label="Search people"
+            aria-expanded={searching}
+            title="Search people"
+            onClick={() => setSearching(!searching)}
+          >
+            <Ic size={22}>
+              <circle cx="11" cy="11" r="7" />
+              <path d="M20 20l-3.5-3.5" />
+            </Ic>
+          </button>
+          <button
             className="tbtn"
             aria-label="Switch theme"
             title={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
@@ -106,6 +127,15 @@ export function Header({ me, theme, setTheme, view, setView, setMenu, menu, unre
           )}
         </div>
       </div>
+      {searching && createPortal(
+        <div className="msearch-wrap" onMouseDown={(e) => e.target === e.currentTarget && setSearching(false)}>
+          <div className="msearch">
+            <SearchBar open={(u) => { setSearching(false); open(u); }} autoFocus />
+            <button className="link msearch-x" onClick={() => setSearching(false)}>Cancel</button>
+          </div>
+        </div>,
+        document.body
+      )}
     </header>
   );
 }

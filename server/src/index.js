@@ -136,6 +136,15 @@ app.get("/api/photo/:collection/:id", async (req, res) =>
   sendPic(req, res, req.params.collection, req.params.id),
 );
 
+// Production: serve the built React app (client/dist) from this same server,
+// so the site, the API and Socket.IO all live on one address.
+const CLIENT = path.join(__dirname, "..", "..", "client", "dist");
+if (require("fs").existsSync(path.join(CLIENT, "index.html"))) {
+  app.use(express.static(CLIENT, { index: false, maxAge: "1h" }));
+  app.get(/^\/(?!api\/|api$|uploads\/|socket\.io\/).*/, (req, res) => res.sendFile(path.join(CLIENT, "index.html")));
+  console.log("Serving the client from client/dist");
+}
+
 const PORT = process.env.PORT || 5000;
 app.listen(PORT, () => {
   console.log(`API running on: http://localhost:${PORT}`);

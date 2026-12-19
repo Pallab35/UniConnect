@@ -93,6 +93,15 @@ When the server starts it prints one line about AI moderation: `ACTIVE`, `BUSY`,
 
 In MongoDB (for example Atlas > Browse Collections > `users`), set your user's `role` to `admin`. After that, invite other admins and moderators from the Admin panel.
 
+## Deploy (one Render web service)
+
+The server also serves the built client, so the whole app runs on one address.
+
+- Build command: `npm run build` (installs both parts and builds `client/dist`)
+- Start command: `npm start`
+- Environment variables: the same ones as `server/.env` (at least `MONGO_URI` and `JWT_SECRET`)
+- In MongoDB Atlas, allow access from `0.0.0.0/0`. For Google sign-in, add the live URL to the OAuth client's *Authorized JavaScript origins*.
+
 ## Project structure
 
 ```

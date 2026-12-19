@@ -1,0 +1,12 @@
+{
+  "name": "uniconnect",
+  "private": true,
+  "description": "UniConnect: server and client in one deploy",
+  "scripts": {
+    "build": "npm install --prefix server && npm install --prefix client --include=dev && npm run build --prefix client",
+    "start": "npm start --prefix server"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

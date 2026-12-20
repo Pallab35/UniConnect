@@ -4,7 +4,8 @@
   "description": "UniConnect: server and client in one deploy",
   "scripts": {
     "build": "npm install --prefix server && npm install --prefix client --include=dev && npm run build --prefix client",
-    "start": "npm start --prefix server"
+    "start": "npm start --prefix server",
+    "test": "npm test --prefix server && npm test --prefix client"
   },
   "engines": {
     "node": ">=20"

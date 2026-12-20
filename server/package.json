@@ -4,7 +4,9 @@
   "main": "src/index.js",
   "scripts": {
     "start": "node src/index.js",
-    "dev": "node --watch src/index.js"
+    "dev": "node --watch src/index.js",
+    "test": "jest",
+    "test:coverage": "jest --coverage"
   },
   "dependencies": {
     "@google/genai": "^3.11.1",
@@ -17,6 +19,34 @@
     "jsonwebtoken": "^9.0.2",
     "mongoose": "^8.5.0",
     "socket.io": "^4.8.4"
+  },
+  "devDependencies": {
+    "jest": "^30.5.2",
+    "mongodb-memory-server": "^12.1.0",
+    "supertest": "^7.3.2"
+  },
+  "jest": {
+    "testEnvironment": "node",
+    "verbose": true,
+    "globalSetup": "./tests/setup/globalSetup.js",
+    "globalTeardown": "./tests/setup/globalTeardown.js",
+    "setupFiles": [
+      "./tests/setup/env.js"
+    ],
+    "testTimeout": 20000,
+    "collectCoverageFrom": [
+      "src/**/*.js",
+      "!src/index.js"
+    ],
+    "coverageReporters": [
+      "text",
+      "html"
+    ]
+  },
+  "config": {
+    "mongodbMemoryServer": {
+      "disablePostinstall": "1"
+    }
   },
   "author": "Md Yeasin Hossain, Pallab Biswas",
   "contributors": [

@@ -5,6 +5,8 @@ const id = (ref) => ({ type: Schema.Types.ObjectId, ref });
 const schema = new Schema({
   author: id('User'),
   text: { type: String, default: '', maxlength: 1000 },
+  editedAt: Date, // set when the author edits the post
+  mediaV: { type: Number, default: 0 }, // goes up when the photo or video is replaced (fresh links)
   image: { type: Buffer, select: false },
   imageType: { type: String, default: '' },
   hasImage: { type: Boolean, default: false },

@@ -5,6 +5,7 @@ const { auth, wrap, clean } = require('../middleware/auth');
 const { pic, PHOTO_MAX, POST_PHOTO_ERR, PUB, notify, pop, sendPic, shownTo, noHiddenOriginals } = require('../utils/helpers');
 const video = require('../utils/video');
 const { removePost } = require('../utils/cleanup');
+const { editPost } = require('../utils/editPost');
 const { screen } = require('../utils/screen');
 const { rank } = require('../utils/rank');
 
@@ -96,6 +97,14 @@ router.post('/', auth, wrap(async (req, res) => {
   });
   screen(Post, p, true);
   res.json(await withCounts(await pop(Post.findById(p._id))));
+}));
+
+// edit your own post: text, and keep / replace / remove its photo or video (utils/editPost.js)
+router.patch('/:id', auth, wrap(async (req, res) => {
+  const r = await editPost(req.params.id, req.user, req.body);
+  if (r.error) return res.status(r.status).json({ error: r.error });
+  if (!r.post) return res.sendStatus(r.status);
+  res.json(await withCounts(await pop(Post.findById(r.post._id)), req.user._id));
 }));
 
 // one post, for opening it from a notification

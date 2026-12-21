@@ -411,3 +411,31 @@ html[data-theme] .ch-share-text { font-size: 14px; -webkit-line-clamp: 2; margin
 html[data-theme] .ch-share:active { transform: scale(0.98); transition: transform 0.1s; }
 html[data-theme] .ch-share.gone { padding: 10px 14px; font-size: 14px; font-style: italic; color: var(--i-label2); cursor: default; }
 .ch-wrap:has(.ch-msg.lifted) .ch-reacts { visibility: hidden; }
+
+/* ---------- edit post sheet ---------- */
+html[data-theme] .lf-dialog.ep { width: min(560px, calc(100vw - 24px)); padding: 0 0 16px; display: flex; flex-direction: column; gap: 12px; }
+html[data-theme] .lf-dialog.ep:not([open]) { display: none; }
+.ep-bar { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; padding: 12px 14px; border-bottom: 0.5px solid var(--i-sep); }
+.ep-bar b { font-size: 17px; font-weight: 600; }
+.ep-bar button { border: 0; background: none; font: inherit; font-size: 17px; color: var(--i-blue); cursor: pointer; padding: 4px 2px; }
+.ep-bar .ep-cancel { justify-self: start; }
+.ep-bar .ep-save { justify-self: end; font-weight: 600; }
+.ep-bar button:disabled { color: var(--i-label3, rgba(60, 60, 67, 0.3)); cursor: default; }
+html[data-theme] .ep-text {
+  margin: 0 16px; width: auto; align-self: stretch; min-height: 96px; resize: vertical; border: 0; border-radius: 12px; padding: 12px 14px;
+  background: var(--i-fill); color: var(--i-label); font: inherit; font-size: 17px; line-height: 1.4;
+}
+html[data-theme] .ep-text:focus { outline: 2px solid color-mix(in srgb, var(--i-blue) 45%, transparent); }
+.ep-old { position: relative; margin: 0 16px; border-radius: 14px; overflow: hidden; background: var(--i-fill); }
+.ep-old img { display: block; width: 100%; max-height: 300px; object-fit: cover; }
+.ep-old i { position: absolute; inset: 0; margin: auto; width: 46px; height: 46px; display: grid; place-items: center; border-radius: 50%; background: rgba(0, 0, 0, 0.5); color: #fff; font-style: normal; }
+.ep .mp, .ep .mw { margin: 0 16px; }
+.ep-add { display: flex; gap: 8px; padding: 0 16px; flex-wrap: wrap; }
+.ep-chip {
+  display: inline-flex; align-items: center; gap: 8px; padding: 9px 14px; border-radius: 99px; cursor: pointer;
+  background: var(--i-fill); color: var(--i-blue); font-size: 15px; font-weight: 500;
+}
+.ep-chip:active { transform: scale(0.96); }
+.ep-chip.off { opacity: 0.45; pointer-events: none; }
+.ep .err { margin: 0 16px; }
+.p-edited { color: var(--i-label2); }

@@ -7,6 +7,7 @@ import { ago } from "../../utils/format";
 import { useLive } from "../../utils/live";
 import { useExit } from "../../utils/exit";
 import { SharePost } from "./SharePost";
+import { EditPost, mediaV } from "./EditPost";
 
 const SEND = "M22 2L11 13M22 2l-7 20-4-9-9-4z";
 
@@ -19,8 +20,8 @@ export function PostVideo({ post }) {
       controls
       playsInline
       preload="metadata"
-      poster={`/api/posts/${post._id}/poster`}
-      src={`/api/posts/${post._id}/video`}
+      poster={`/api/posts/${post._id}/poster${mediaV(post)}`}
+      src={`/api/posts/${post._id}/video${mediaV(post)}`}
       style={ratio && { aspectRatio: ratio }}
       aria-label="Post video"
       onClick={(e) => e.stopPropagation()}
@@ -28,7 +29,10 @@ export function PostVideo({ post }) {
   );
 }
 
-export function Post({ p, me, open, onDelete, showComments = false }) {
+export function Post({ p: given, me, open, onDelete, onEdit, showComments = false }) {
+  const [p, setP] = useState(given); // changes when its author edits it
+  useEffect(() => setP(given), [given]);
+  const [editing, setEditing] = useState(false);
   const [likes, setLikes] = useState(p.likes.length);
   const [liked, setLiked] = useState(p.likes.includes(me._id));
   const [show, setShow] = useState(showComments);
@@ -44,6 +48,7 @@ export function Post({ p, me, open, onDelete, showComments = false }) {
       setLiked(n.likes.includes(me._id));
       setCount(n.commentCount || 0);
       setReposts(n.repostCount || 0);
+      if (n.editedAt !== p.editedAt) setP((o) => ({ ...o, text: n.text, editedAt: n.editedAt, hasImage: n.hasImage, hasVideo: n.hasVideo, mediaV: n.mediaV, videoW: n.videoW, videoH: n.videoH }));
     }).catch(() => {})
   );
 
@@ -129,7 +134,7 @@ export function Post({ p, me, open, onDelete, showComments = false }) {
               alt="Post photo"
               loading="lazy"
               decoding="async"
-              src={`/api/posts/${original._id}/image`}
+              src={`/api/posts/${original._id}/image${mediaV(original)}`}
             />
           )}
           {original.hasVideo && <PostVideo post={original} />}
@@ -144,7 +149,7 @@ export function Post({ p, me, open, onDelete, showComments = false }) {
               alt="Post photo"
               loading="lazy"
               decoding="async"
-              src={`/api/posts/${p._id}/image`}
+              src={`/api/posts/${p._id}/image${mediaV(p)}`}
             />
           )}
           {p.hasVideo && <PostVideo post={p} />}
@@ -175,6 +180,11 @@ export function Post({ p, me, open, onDelete, showComments = false }) {
           </button>
           {showMenu && (
             <div className={"pmenu-list card" + (closingMenu ? " closing" : "")} role="menu" aria-hidden={closingMenu || undefined}>
+              {own && !isRepost && (
+                <button role="menuitem" className="pmi" onClick={() => { setMenu(false); setAsk(null); setEditing(true); }}>
+                  Edit post
+                </button>
+              )}
               {own && (
                 <button role="menuitem" className="pmi danger" onClick={() => run("delete")}>
                   {ask === "delete" ? "Click again to delete" : "Delete post"}
@@ -203,6 +213,7 @@ export function Post({ p, me, open, onDelete, showComments = false }) {
           </button>
           <div className="mute">
             @{p.author.username} · {ago(p.createdAt)}
+            {p.editedAt && <span className="p-edited" title={`Edited ${ago(p.editedAt)}`}> · Edited</span>}
             {isRepost && <span> · Reposted from @{original.author.username}</span>}
             {p.flagged ? <span> · Under review by a moderator</span> : p.why && <span> · {p.why}</span>}
           </div>
@@ -244,6 +255,7 @@ export function Post({ p, me, open, onDelete, showComments = false }) {
         {gone && <span className="err grow-left">{gone}</span>}
       </div>
       {sharing && <SharePost post={p} onClose={() => setSharing(false)} />}
+      {editing && <EditPost post={p} onClose={() => setEditing(false)} onSaved={(n) => { setP((o) => ({ ...o, ...n })); setEditing(false); onEdit?.(n); }} />}
       {pop && (
         <dialog
           ref={modal}

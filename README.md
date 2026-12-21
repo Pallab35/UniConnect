@@ -34,10 +34,12 @@ A social platform for university students (CSE 327 project). Students build a pr
 - One-to-one chat with connection requests, photo and file attachments, reactions and read receipts
 - Online status and "active 3h ago"
 - The whole UI updates live over Socket.IO (new posts, comments, reports, notifications)
+- Voice and video calls from any chat (WebRTC, peer to peer): full-screen call screen, ringing, mute, camera on/off, front/back camera, call log lines in the chat ("Missed voice call", "Video call 2:05")
 
 **Notifications**
 - Likes, comments, replies, follows, moderation decisions and role invitations, delivered live
 - Unread badges for each section
+- Push notifications (Web Push) for the installed app and desktop browsers: messages, activity and incoming calls arrive even when UniConnect is closed. An incoming call rings with Answer / Decline buttons (Android, Windows, Mac) and opens the call screen when tapped.
 
 **Roles, moderation and admin**
 - Three roles: **student** (everyone), **moderator** (review queue), **admin** (everything plus user stats and role invitations)
@@ -86,6 +88,9 @@ The client dev server forwards `/api` to `http://localhost:5000`.
 | `GEMINI_MODEL` | no | Main model, default `gemini-3.6-flash` |
 | `GEMINI_FALLBACK_MODELS` | no | Comma-separated models tried when the main one is busy, default `gemini-3.5-flash-lite,gemini-flash-latest,gemini-3.1-flash-lite` |
 | `GEMINI_TIMEOUT_MS` | no | How long to wait for Gemini, default `30000` |
+| `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` | no | Keys for push notifications. Create them once with `npm run vapid` inside `server/` (writes them into `server/.env`). Without them push is off. |
+| `VAPID_SUBJECT` | no | Contact for the push services, default `mailto:admin@uniconnect.app` |
+| `TURN_URL` / `TURN_USERNAME` / `TURN_CREDENTIAL` | no | A TURN server for calls between networks that block direct connections (some mobile data and campus Wi-Fi). Calls use free Google STUN servers without it. |
 
 When the server starts it prints one line about AI moderation: `ACTIVE`, `BUSY`, `NOT WORKING` (with the reason) or `OFF`.
 
@@ -108,6 +113,8 @@ The server also serves the built client, so the whole app runs on one address.
 server/src
   index.js          Express app, /api/me routes, search, live updates
   socket.js         Socket.IO: presence, chat, live events
+  calls.js          Voice/video calls: ringing and WebRTC signaling over Socket.IO
+  utils/push.js     Web Push notifications (VAPID)
   middleware/       JWT auth and role checks
   models/           Mongoose schemas (User, Post, Comment, Event, Team, LostItem, HelpRequest, Message, ...)
   routes/           auth, users, posts, events, teams, lostfound, help, chat, notifications, badges, moderation, admin
@@ -156,6 +163,11 @@ All routes start with `/api` and, except login, registration and images, need an
 **Chat**
 - `GET /chat` · `POST /chat/request/:userId` · `POST /chat/:id/accept` · `DELETE /chat/:id`
 - `GET /chat/:id/messages` · `POST /chat/:id/messages` · `GET /chat/:id/messages/:mid/file` · `POST /chat/:id/messages/:mid/react` · `POST /chat/:id/read`
+
+**Calls and push notifications**
+- `GET /calls/ice` · `POST /calls/:id/decline` (Decline button on the call notification, no login needed)
+- `GET /push/key` · `POST /push/subscribe` · `POST /push/unsubscribe`
+- Calls themselves run over Socket.IO: `call:start`, `call:accept`, `call:decline`, `call:end`, `call:signal`, `call:pending`
 
 **Notifications and badges**
 - `GET /notifications` · `POST /notifications/read` · `DELETE /notifications/:id`

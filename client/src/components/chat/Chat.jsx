@@ -20,6 +20,7 @@ export const Face = ({ user, online, size = 44 }) => {
 };
 
 const preview = (m) =>
+  (m.call ? (m.call.video ? '\u{1F3A5} ' : '\u{1F4DE} ') + m.text : '') ||
   m.text || (m.hasFile ? (m.file.type.startsWith('image/') ? '\u{1F4F7} Photo' : '\u{1F4CE} ' + m.file.name) : '');
 
 export function Chat({ me, open, close }) {
@@ -30,8 +31,18 @@ export function Chat({ me, open, close }) {
     return () => clearInterval(t);
   }, []);
   // phones open on the chat list; wider screens reopen the last conversation
-  const [sel, setSel] = useState(() => (window.matchMedia('(max-width: 760px)').matches ? null : sessionStorage.chat || null));
+  // (a tapped message notification opens its chat straight away)
+  const [sel, setSel] = useState(() => {
+    const now = sessionStorage.chatNow;
+    if (now) { delete sessionStorage.chatNow; return now; }
+    return window.matchMedia('(max-width: 760px)').matches ? null : sessionStorage.chat || null;
+  });
   const pick = (id) => { sessionStorage.chat = id || ''; setSel(id); };
+  useEffect(() => {
+    const h = (e) => { delete sessionStorage.chatNow; pick(e.detail); };
+    window.addEventListener('chat:pick', h);
+    return () => window.removeEventListener('chat:pick', h);
+  }, []);
   const act = async (path, method = 'POST') => {
     try { await api(path, method); } catch (x) { window.alert(x.message); }
     load();

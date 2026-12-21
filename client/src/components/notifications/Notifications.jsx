@@ -6,6 +6,7 @@ import { Avatar } from '../ui/Avatar';
 import { Ic, ICON_PATHS } from '../ui/Icon';
 import { SearchBar } from '../search/SearchBar';
 import { useMine } from '../../utils/live';
+import { PushToggle } from './PushToggle';
 
 const I = {
   ...ICON_PATHS,
@@ -221,6 +222,7 @@ export function Notifications({ go, onUnread, setMe, open }) {
               Mark all as read
             </button>
           </div>
+          <PushToggle />
           <div className="nf-filter">
             <button className={!onlyUnread ? 'on' : ''} onClick={() => setOnlyUnread(false)}>All</button>
             <button className={onlyUnread ? 'on' : ''} onClick={() => setOnlyUnread(true)}>

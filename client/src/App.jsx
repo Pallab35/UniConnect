@@ -16,6 +16,9 @@ import { Chat } from './components/chat/Chat';
 import { LostFound } from './components/lostfound/LostFound';
 import { SkApp, SkAbout } from './components/ui/Skeleton';
 import { useLive, useMine } from './utils/live';
+import { Call } from './components/call/Call';
+import { PushToggle } from './components/notifications/PushToggle';
+import { syncPush, installed } from './utils/push';
 
 // Keeps the icon counts and my role fresh as things happen (mounted only when logged in).
 function LiveSync({ refresh, setMe }) {
@@ -114,6 +117,38 @@ export default function App() {
     document.title = count + (page ? page + ' · UniConnect' : 'UniConnect');
   }, [ready, me, view, prof, unread]);
 
+  // Links from push notifications: /?chat=<id>, /?go=notes, /?call=<id>[&answer=1].
+  // They arrive in the address when the app opens, or as a message from the
+  // service worker when the app was already open.
+  useEffect(() => {
+    if (!me) return undefined;
+    syncPush();
+    const route = (href) => {
+      const q = new URL(href, window.location.origin).searchParams;
+      if (q.get('chat')) {
+        sessionStorage.chatNow = q.get('chat');
+        window.dispatchEvent(new Event('open-chat'));
+        window.dispatchEvent(new CustomEvent('chat:pick', { detail: q.get('chat') }));
+      } else if (q.get('go') === 'notes') setView({ t: 'notes' });
+      if (q.get('call')) window.dispatchEvent(new CustomEvent('call:open', { detail: { id: q.get('call'), answer: q.get('answer') === '1' } }));
+    };
+    if (window.location.search) {
+      route(window.location.href);
+      window.history.replaceState(null, '', window.location.pathname);
+    }
+    const fromWorker = (e) => e.data && e.data.type === 'open' && route(e.data.url);
+    navigator.serviceWorker?.addEventListener('message', fromWorker);
+    return () => navigator.serviceWorker?.removeEventListener('message', fromWorker);
+  }, [me]);
+
+  // installed app: offer notifications once, a few seconds after opening
+  const [askPush, setAskPush] = useState(false);
+  useEffect(() => {
+    if (!me || localStorage.pushAsked || !installed()) return undefined;
+    const t = setTimeout(() => setAskPush(true), 3000);
+    return () => clearTimeout(t);
+  }, [me]);
+
   if (!ready) return <SkApp />;
   if (!me) return <Auth onAuth={setMe} />;
 
@@ -124,6 +159,8 @@ export default function App() {
 
   return (
     <>
+      <Call />
+      {askPush && <PushToggle compact onDone={() => { localStorage.pushAsked = '1'; setAskPush(false); }} />}
       <LiveSync
         setMe={setMe}
         refresh={() => {

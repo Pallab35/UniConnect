@@ -4,7 +4,8 @@ const Message = require('../models/Message');
 const { User } = require('../models');
 const { auth, wrap } = require('../middleware/auth');
 const { PUB } = require('../utils/helpers');
-const { emit, isOnline } = require('../socket');
+const { emit, isOnline, isActive } = require('../socket');
+const push = require('../utils/push');
 
 router.use(auth);
 
@@ -97,6 +98,10 @@ router.post('/:id/messages', accepted(async (req, res, c) => {
   });
   const out = pub(msg);
   [c.from, c.to].forEach((u) => emit(u, 'message', out));
+  if (!isActive(to)) {
+    const body = text || (file ? (IMAGES.includes(file.type) ? 'Sent a photo' : `Sent a file: ${file.name}`) : '');
+    push.send(to, { kind: 'chat', title: req.user.name, body: body.slice(0, 140), url: `/?chat=${c._id}`, tag: `chat-${c._id}` }).catch(() => {});
+  }
   res.json(out);
 }));
 

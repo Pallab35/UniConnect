@@ -2,7 +2,7 @@
 // Pages: network first (fresh app), cached copy when offline.
 // Built files (/assets/*, icons): cache first (their names change on every build).
 // API calls, photos from the API and live updates always go to the network.
-const CACHE = 'uniconnect-v1';
+const CACHE = 'uniconnect-v2';
 const SHELL = ['/', '/manifest.webmanifest', '/favicon.svg', '/icon-192.png', '/icon-512.png'];
 
 self.addEventListener('install', (e) => {
@@ -47,4 +47,56 @@ self.addEventListener('fetch', (e) => {
         })
     )
   );
+});
+
+// ---------- Push notifications (sent by server/src/utils/push.js) ----------
+// kind: 'chat' | 'notice' | 'call' (incoming call, rings) | 'missed'
+self.addEventListener('push', (e) => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch { d = { body: e.data && e.data.text() }; }
+  const call = d.kind === 'call';
+  const opts = {
+    body: d.body || '',
+    icon: '/icon-192.png',
+    badge: '/icon-192.png',
+    tag: d.tag || undefined,
+    renotify: !!d.tag, // a newer message in the same chat alerts again
+    data: { url: d.url || '/', call: d.call, key: d.key, kind: d.kind },
+    timestamp: Date.now(),
+  };
+  if (call) {
+    // stays on screen until answered or declined; buttons work on Android and desktop
+    opts.requireInteraction = true;
+    opts.vibrate = [500, 250, 500, 250, 500, 250, 500];
+    opts.actions = [
+      { action: 'answer', title: d.video ? 'Answer video' : 'Answer' },
+      { action: 'decline', title: 'Decline' },
+    ];
+  } else {
+    opts.vibrate = [120, 60, 120];
+  }
+  e.waitUntil(self.registration.showNotification(d.title || 'UniConnect', opts));
+});
+
+self.addEventListener('notificationclick', (e) => {
+  const n = e.notification;
+  const d = n.data || {};
+  n.close();
+  if (e.action === 'decline' && d.call) {
+    e.waitUntil(fetch(`/api/calls/${d.call}/decline`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key: d.key }),
+    }).catch(() => {}));
+    return;
+  }
+  const url = d.call && e.action === 'answer' ? `${d.url}&answer=1` : d.url || '/';
+  e.waitUntil((async () => {
+    const all = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    const open = all.find((c) => new URL(c.url).origin === location.origin);
+    if (open) {
+      // the app is already open: bring it to the front and tell it what to show
+      open.postMessage({ type: 'open', url });
+      return open.focus().catch(() => {});
+    }
+    return self.clients.openWindow(url);
+  })());
 });

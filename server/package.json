@@ -6,7 +6,8 @@
     "start": "node src/index.js",
     "dev": "node --watch src/index.js",
     "test": "jest",
-    "test:coverage": "jest --coverage"
+    "test:coverage": "jest --coverage",
+    "vapid": "node scripts/vapid.js"
   },
   "dependencies": {
     "@google/genai": "^3.11.1",
@@ -18,11 +19,13 @@
     "google-auth-library": "^11.4.1",
     "jsonwebtoken": "^9.0.2",
     "mongoose": "^8.5.0",
-    "socket.io": "^4.8.4"
+    "socket.io": "^4.8.4",
+    "web-push": "^3.6.7"
   },
   "devDependencies": {
     "jest": "^30.5.2",
     "mongodb-memory-server": "^12.1.0",
+    "socket.io-client": "^4.8.4",
     "supertest": "^7.3.2"
   },
   "jest": {

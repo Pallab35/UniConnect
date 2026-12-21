@@ -55,7 +55,7 @@ app.post("/api/me/cover", auth, async (req, res) => {
 
 // Real time: after any change that succeeds, tell every open app what changed
 // (area + id only, never content) so pages can refresh themselves.
-const QUIET = new Set(["auth", "badges", "chat", "notifications", "me", "photo"]);
+const QUIET = new Set(["auth", "badges", "chat", "notifications", "me", "photo", "push", "calls"]);
 app.use("/api", (req, res, next) => {
   if (req.method === "GET") return next();
   res.on("finish", () => {
@@ -78,6 +78,8 @@ app.use("/api/help", helpRoutes);
 app.use("/api/badges", badgeRoutes);
 app.use("/api/notifications", notificationRoutes);
 app.use("/api/chat", require("./routes/chat"));
+app.use("/api/push", require("./routes/push"));
+app.use("/api/calls", require("./routes/calls"));
 require("./socket").install(app); // makes app.listen serve Socket.IO too
 app.use("/api", moderationRoutes);
 app.use("/api", require("./routes/admin"));

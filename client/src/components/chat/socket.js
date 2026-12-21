@@ -5,8 +5,14 @@ import { api } from '../../utils/api';
 const URL = import.meta.env.VITE_SOCKET_URL || (import.meta.env.DEV ? `http://${window.location.hostname}:5000` : '/');
 let socket;
 
+const visible = () => document.visibilityState === 'visible';
 export const getSocket = () => {
-  if (!socket) socket = io(URL, { auth: (cb) => cb({ token: localStorage.token }) });
+  if (!socket) {
+    // "visible" tells the server whether you are looking at the app right now:
+    // if not, messages and calls also arrive as push notifications
+    socket = io(URL, { auth: (cb) => cb({ token: localStorage.token, visible: visible() }) });
+    document.addEventListener('visibilitychange', () => socket.connected && socket.emit('visible', visible()));
+  }
   return socket;
 };
 

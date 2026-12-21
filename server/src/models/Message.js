@@ -11,4 +11,5 @@ module.exports = model('Message', new Schema({
   reactions: [{ _id: false, by: { type: Schema.Types.ObjectId, ref: 'User' }, emoji: String }],
   delivered: { type: Boolean, default: false },
   read: { type: Boolean, default: false },
+  call: { type: { video: Boolean, secs: Number, missed: Boolean }, default: undefined }, // a call log line in the chat
 }, { timestamps: true }));

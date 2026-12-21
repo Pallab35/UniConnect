@@ -21,7 +21,17 @@ const notify = async (user, from, type, post, extra) => {
   if (String(user) !== String(from)) {
     const { Notification } = require('../models');
     await Notification.create({ user, from, type, post, ...extra });
-    require('../socket').emit(user, 'notify', { type });
+    const socket = require('../socket');
+    socket.emit(user, 'notify', { type });
+    // away from the app: also send it to their phone or computer (if they turned notifications on)
+    if (!socket.isActive(user)) {
+      const push = require('./push');
+      const { User } = require('../models');
+      User.findById(from).select('name').then((f) => push.send(user, {
+        kind: 'notice', title: 'UniConnect', body: push.noticeText(type, f && f.name, extra && extra.onComment),
+        url: '/?go=notes', tag: 'notice-' + type,
+      })).catch(() => {});
+    }
   }
 };
 

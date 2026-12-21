@@ -7,6 +7,12 @@ import { activeText } from '../../utils/live';
 import './chat2.css';
 
 // one tick = sent, two grey ticks = delivered, two blue ticks = seen
+const PHONE = 'M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z';
+const CAMERA = 'M23 7l-7 5 7 5V7zM3 5h11a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z';
+const CallIcon = ({ d, size = 21 }) => (
+  <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>
+);
+
 export const Ticks = ({ m }) => {
   const st = m.read ? 'seen' : m.delivered ? 'delivered' : 'sent';
   return <span className={'ch-tick ' + st} aria-label={st}>{st === 'sent' ? '\u2713' : '\u2713\u2713'}</span>;
@@ -103,7 +109,8 @@ export function Thread({ c, open, me, back, close }) {
     setBusy(false);
   };
 
-  const lastMine = [...msgs].reverse().find((m) => m.from === me._id);
+  const lastMine = [...msgs].reverse().find((m) => m.from === me._id && !m.call);
+  const call = (video) => window.dispatchEvent(new CustomEvent('call:start', { detail: { conn: c._id, user: c.user, video } }));
 
   return (
     <>
@@ -114,6 +121,8 @@ export function Thread({ c, open, me, back, close }) {
           <b>{c.user.name}</b>
           <span>{typing ? 'typing...' : activeText(c.online, c.user.lastActive)}</span>
         </button>
+        <button className="ch-callbtn" aria-label={`Voice call ${c.user.name}`} title="Voice call" onClick={() => call(false)}><CallIcon d={PHONE} /></button>
+        <button className="ch-callbtn" aria-label={`Video call ${c.user.name}`} title="Video call" onClick={() => call(true)}><CallIcon d={CAMERA} /></button>
         {close && <button className="ch-x" aria-label="Close messages" onClick={close}>{'\u00d7'}</button>}
       </div>
       <div className="ch-msgs" onClick={() => setPick(null)}>
@@ -127,6 +136,15 @@ export function Thread({ c, open, me, back, close }) {
             {newDay && <div className="ch-day">{dayLabel(m.createdAt)}</div>}
             <div className={'ch-wrap' + (mine ? ' me' : '')}>
               <div className="ch-line">
+                {m.call ? (
+                  <button type="button" className={'ch-msg ch-callmsg' + (mine ? ' me' : '') + (m.call.missed ? ' missed' : '')} title="Call again" onClick={() => call(m.call.video)}>
+                    <span className="ch-callic"><CallIcon d={m.call.video ? CAMERA : PHONE} size={18} /></span>
+                    <span className="ch-callt">
+                      <b>{m.call.missed ? (mine ? `${m.call.video ? 'Video' : 'Voice'} call, no answer` : m.text) : m.text}</b>
+                      <span>{new Date(m.createdAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })} · Tap to call back</span>
+                    </span>
+                  </button>
+                ) : (
                 <div className={'ch-msg' + (mine ? ' me' : '') + (m.hasFile ? ' media' : '')}>
                   {m.hasFile && (m.file.type.startsWith('image/') ? <ChatImg conn={c._id} m={m} /> : <FileCard conn={c._id} m={m} />)}
                   {m.text && <span className="ch-cap">{m.text}</span>}
@@ -135,6 +153,7 @@ export function Thread({ c, open, me, back, close }) {
                     {mine && <Ticks m={m} />}
                   </small>
                 </div>
+                )}
                 <button type="button" className="ch-rbtn" aria-label="React to message" onClick={(e) => { e.stopPropagation(); setPick(pick === m._id ? null : m._id); }}>{'☺'}</button>
               </div>
               {pick === m._id && (

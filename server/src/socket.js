@@ -4,6 +4,7 @@ const { Server } = require('socket.io');
 const Connection = require('./models/Connection');
 const Message = require('./models/Message');
 const User = require('./models/User');
+const calls = require('./calls');
 
 let io;
 const online = new Map(); // user id -> number of open tabs
@@ -13,6 +14,12 @@ const broadcast = (event, data) => io?.emit(event, data);
 const seen = (uid) => User.updateOne({ _id: uid }, { lastActive: new Date() }).catch(() => {});
 const friends = (uid) => Connection.find({ status: 'accepted', $or: [{ from: uid }, { to: uid }] });
 const otherOf = (c, uid) => (String(c.from) === uid ? c.to : c.from);
+// true while the person has the app open and on screen in at least one tab or device
+// (then they see things in the app, so no push notification is sent)
+const isActive = (id) => {
+  const room = io?.sockets.adapter.rooms.get(String(id));
+  return !!room && [...room].some((sid) => io.sockets.sockets.get(sid)?.visible);
+};
 
 function install(app) {
   app.listen = (...args) => {
@@ -26,8 +33,12 @@ function install(app) {
         next(new Error('Please log in'));
       }
     });
+    calls.init(io, isActive);
     io.on('connection', async (s) => {
       const uid = s.userId;
+      s.visible = s.handshake.auth.visible !== false;
+      s.on('visible', (v) => { s.visible = !!v; });
+      calls.attach(s);
       s.join(uid);
       const n = online.get(uid) || 0;
       online.set(uid, n + 1);
@@ -66,4 +77,4 @@ function install(app) {
   };
 }
 
-module.exports = { install, emit, isOnline, broadcast };
+module.exports = { install, emit, isOnline, isActive, broadcast };

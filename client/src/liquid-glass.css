@@ -1,0 +1,135 @@
+/* Liquid Glass, iOS 27 style. Loaded after ios.css.
+   - Lens: in Chrome and Edge the glass bends the page behind it at its edges (liquidGlass.js adds the lens).
+     Safari and Firefox keep plain frosted glass.
+   - Light: a bright edge that is strongest where the light falls, and moves with the mouse or finger.
+     A thin darker rim separates the glass from what is behind it, as in iOS 27.
+   - HDR: on HDR screens the brightest part of the edge is a real HDR highlight, brighter than normal white.
+   - Motion: the tab highlight stretches as it moves, glass grows when pressed, menus grow out of their
+     button, and the phone tab bar shrinks while you scroll down. */
+
+html[data-theme] {
+  --lg-rim-hi: rgba(255, 255, 255, 0.95); /* edge where the light falls */
+  --lg-rim-lo: rgba(255, 255, 255, 0.28); /* rest of the edge */
+  --lg-edge: rgba(0, 0, 0, 0.12); /* thin darker rim */
+  --lg-inner: rgba(255, 255, 255, 0.4); /* soft light inside the glass edge */
+  --lg-bar: rgba(255, 255, 255, 0.5); /* glass tint when the lens is on */
+  --lg-menu: rgba(255, 255, 255, 0.7);
+  --lg-x: 30%; --lg-y: 0%;
+}
+html[data-theme='dark'] {
+  --lg-rim-hi: rgba(255, 255, 255, 0.55);
+  --lg-rim-lo: rgba(255, 255, 255, 0.1);
+  --lg-edge: rgba(0, 0, 0, 0.6);
+  --lg-inner: rgba(255, 255, 255, 0.08);
+  --lg-bar: rgba(40, 40, 44, 0.5);
+  --lg-menu: rgba(34, 34, 38, 0.72);
+}
+
+/* ---------- light on the glass edge ---------- */
+/* .lg pieces: phone tab bar, menus, search results, post menu, chat button, blue buttons, pop-up sheets */
+html[data-theme] :is(.drop, .results, .pmenu-list, .ch-fab, .primary, dialog.lf-dialog)::after,
+html[data-theme] .tabs::after {
+  content: ''; position: absolute; inset: 0; z-index: 2; pointer-events: none; border-radius: inherit; padding: 1px;
+  background: radial-gradient(70% 120% at var(--lg-x) var(--lg-y), var(--lg-rim-hi), var(--lg-rim-lo) 55%, var(--lg-rim-lo));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
+html[data-theme] .primary { position: relative; }
+html[data-theme] .primary::after { --lg-rim-hi: rgba(255, 255, 255, 0.7); --lg-rim-lo: rgba(255, 255, 255, 0.12); }
+html[data-theme] .ch-fab::after { --lg-rim-hi: rgba(255, 255, 255, 0.8); --lg-rim-lo: rgba(255, 255, 255, 0.15); }
+html[data-theme] :is(.drop, .results, .pmenu-list.card, dialog.lf-dialog) {
+  box-shadow: var(--i-lift), 0 0 0 0.5px var(--lg-edge), inset 0 0 14px var(--lg-inner);
+}
+@media (min-width: 1025px) {
+  /* desktop: the top bar gets a light line along its lower edge, and the desktop tab track has no rim */
+  html[data-theme] .tabs::after { content: none; }
+  html[data-theme] .top { box-shadow: inset 0 -0.5px 0 var(--lg-edge), inset 0 1px 0 var(--lg-rim-lo); }
+}
+@media (max-width: 1024px) {
+  html[data-theme] .tabs { box-shadow: var(--i-lift), 0 0 0 0.5px var(--lg-edge), inset 0 0 16px var(--lg-inner); }
+}
+
+/* HDR screens: the brightest part of the edge uses an HDR white (a tiny HLG image), so it glows brighter
+   than normal white, like the highlights on iOS. Plain screens show it as normal white. */
+@media (dynamic-range: high) {
+  html[data-theme] :is(.drop, .results, .pmenu-list, .ch-fab, .primary)::before,
+  html[data-theme] .tabs::before {
+    content: ''; position: absolute; inset: 0; z-index: 2; pointer-events: none; border-radius: inherit; padding: 1px; opacity: 0.85;
+    background: url('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAABGNJQ1AJEgABTqf3kAAAAA5JREFUeJxj+A8GDBAKAFO6C/WYrCBnAAAAAElFTkSuQmCC') center / 100% 100%;
+    -webkit-mask: radial-gradient(45% 90% at var(--lg-x) var(--lg-y), #000, transparent 70%), linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: source-in, xor;
+    mask: radial-gradient(45% 90% at var(--lg-x) var(--lg-y), #000, transparent 70%) intersect, linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  }
+  @media (min-width: 1025px) { html[data-theme] .tabs::before { content: none; } }
+}
+
+/* ---------- lens (Chrome and Edge) ---------- */
+@media (min-width: 1025px) {
+  html.lg-lens[data-theme] .top {
+    background-color: var(--lg-bar);
+    -webkit-backdrop-filter: url(#lg-lens-bar) blur(8px) saturate(180%); backdrop-filter: url(#lg-lens-bar) blur(8px) saturate(180%);
+  }
+}
+@media (max-width: 1024px) {
+  html.lg-lens[data-theme] .tabs {
+    background-color: var(--lg-bar);
+    -webkit-backdrop-filter: url(#lg-lens-pill) blur(5px) saturate(190%) brightness(1.04); backdrop-filter: url(#lg-lens-pill) blur(5px) saturate(190%) brightness(1.04);
+  }
+}
+html.lg-lens[data-theme] :is(.drop, .drop.acct, .results, .pmenu-list.card) {
+  background-color: var(--lg-menu);
+  -webkit-backdrop-filter: url(#lg-lens-box) blur(14px) saturate(180%); backdrop-filter: url(#lg-lens-box) blur(14px) saturate(180%);
+}
+
+/* ---------- the tab highlight: a glass drop that stretches as it moves ---------- */
+/* the drawn shape lives in ::before, so it can stretch without moving the highlight itself */
+/* the highlight is kept under the icons even while it stretches (the tab bar is its own layer) */
+html[data-theme] .tabs { isolation: isolate; }
+html[data-theme] .tab { will-change: scale; }
+html[data-theme] .tabs-pill.tabs-pill { background: none; box-shadow: none; z-index: -1; }
+html[data-theme] .tabs-pill::before {
+  content: ''; position: absolute; inset: 0; border-radius: inherit;
+  background: var(--i-card); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12), inset 0 0 0 0.5px var(--i-rim);
+}
+html[data-theme='dark'] .tabs-pill::before { background: rgba(118, 118, 128, 0.36); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12); }
+@media (max-width: 1024px) {
+  html[data-theme] .tabs-pill::before { background: var(--i-fill); box-shadow: inset 0 1px 0 var(--lg-rim-lo), inset 0 0 0 0.5px var(--lg-edge); }
+  html[data-theme='dark'] .tabs-pill::before { background: rgba(118, 118, 128, 0.32); }
+}
+html[data-theme] .tabs-pill.hop-a::before { animation: lg-hop-a 0.55s var(--m-soft); }
+html[data-theme] .tabs-pill.hop-b::before { animation: lg-hop-b 0.55s var(--m-soft); }
+@keyframes lg-hop-a { 30% { scale: 1.16 0.88; } }
+@keyframes lg-hop-b { 30% { scale: 1.16 0.88; } }
+
+/* ---------- glass grows when pressed (iOS 26 and 27), filled rows still dip ---------- */
+html[data-theme] :is(.tab, .tbtn, .avbtn, .ch-fab, .primary, .hf-tabs button, .seg button, .ch-send):not(:disabled) {
+  transition: background 0.2s, background-color 0.2s, color 0.25s, box-shadow 0.3s, filter 0.25s, scale 0.55s var(--m-spring);
+}
+html[data-theme] :is(.tab, .tbtn, .avbtn, .ch-fab, .primary, .hf-tabs button, .seg button, .ch-send):not(:disabled):active:not(#_) {
+  scale: 1.08; filter: brightness(1.08); transition-duration: 0.2s, 0.2s, 0.25s, 0.3s, 0.15s, 0.18s;
+}
+@media (max-width: 1024px) {
+  html[data-theme] .tabs { transform-origin: 50% 100%; transition: scale 0.55s var(--m-spring), translate 0.55s var(--m-spring); }
+  /* pressing a tab makes the whole bar swell a little */
+  html[data-theme] .tabs:has(.tab:active):not(#_) { scale: 1.03; }
+  /* scrolling down shrinks the tab bar out of the way, scrolling up brings it back */
+  html.lg-mini[data-theme] .tabs:not(#_) { scale: 0.84; translate: 0 10px; }
+  html.lg-mini[data-theme] .tabs .tab::after { opacity: 0.6; }
+}
+
+/* ---------- pop-ups: floating glass sheets on phones ---------- */
+@media (max-width: 700px) {
+  html[data-theme] .lf-dialog {
+    width: calc(100% - 16px); max-width: none; margin: auto 8px calc(8px + env(safe-area-inset-bottom)); border-radius: 34px;
+    background-color: color-mix(in srgb, var(--i-card) 86%, transparent);
+    -webkit-backdrop-filter: blur(30px) saturate(180%); backdrop-filter: blur(30px) saturate(180%);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  html.lg-lens[data-theme] :is(.top, .tabs, .drop, .results, .pmenu-list.card) { -webkit-backdrop-filter: none; backdrop-filter: none; background-color: var(--i-card); }
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-theme] :is(.tab, .tbtn, .avbtn, .ch-fab, .primary, .hf-tabs button, .seg button, .ch-send):active:not(#_) { scale: none; }
+  html.lg-mini[data-theme] .tabs:not(#_), html[data-theme] .tabs:has(.tab:active):not(#_) { scale: none; translate: none; }
+}

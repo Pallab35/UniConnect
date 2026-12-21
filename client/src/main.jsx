@@ -2,7 +2,9 @@ import { createRoot } from 'react-dom/client'; import App from './App.jsx'; impo
 import './glass.css'; // Liquid Glass look, loaded after styles.css
 import './responsive.css'; // phone and tablet layout
 import './motion.css'; // iOS-style spring motion
-import './ios.css'; // native iOS look: system colours and font, Liquid Glass bars and menus, loaded last
+import './ios.css'; // native iOS look: system colours and font, Liquid Glass bars and menus
+import './liquid-glass.css'; // Liquid Glass lens, light and motion, loaded last
+import { startLiquidGlass } from './liquidGlass';
 import { InstallPrompt } from './components/pwa/InstallPrompt';
 // Stop two-finger pinch zoom on phones (iOS Safari ignores user-scalable=no, so block the gesture too)
 const noPinch = (e) => e.preventDefault();
@@ -25,6 +27,8 @@ const pin = () => {
   }
 };
 new MutationObserver(pin).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['open'], childList: true });
+
+startLiquidGlass();
 
 createRoot(document.getElementById('root')).render(
   <>

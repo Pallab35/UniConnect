@@ -45,12 +45,15 @@ export function Header({ me, theme, setTheme, view, setView, setMenu, menu, unre
   // Phone tab bar: one highlight that glides from the old tab to the new one.
   // It is measured from the active tab, so it fits any screen width.
   const navRef = useRef(null);
-  const [pill, setPill] = useState({ on: false, slide: false, x: 0, y: 0, w: 0, h: 0 });
+  const [pill, setPill] = useState({ on: false, slide: false, x: 0, y: 0, w: 0, h: 0, hop: 0 });
   useLayoutEffect(() => {
     const place = (slide) => {
       const a = navRef.current?.querySelector('.tab.active');
       if (!a) return setPill((p) => ({ ...p, on: false }));
-      setPill((p) => ({ on: true, slide: slide && p.on, x: a.offsetLeft, y: a.offsetTop, w: a.offsetWidth, h: a.offsetHeight }));
+      setPill((p) => {
+        const moved = slide && p.on && p.x !== a.offsetLeft; // hop: the highlight stretches like a drop while it moves
+        return { on: true, slide: slide && p.on, x: a.offsetLeft, y: a.offsetTop, w: a.offsetWidth, h: a.offsetHeight, hop: p.hop + (moved ? 1 : 0) };
+      });
     };
     place(true);
     const resize = () => place(false);
@@ -82,7 +85,7 @@ export function Header({ me, theme, setTheme, view, setView, setMenu, menu, unre
         </button>
         <nav className="tabs" ref={navRef}>
           <span
-            className={'tabs-pill' + (pill.on ? ' on' : '') + (pill.slide ? ' slide' : '')}
+            className={'tabs-pill' + (pill.on ? ' on' : '') + (pill.slide ? ' slide' : '') + (pill.hop ? (pill.hop % 2 ? ' hop-a' : ' hop-b') : '')}
             aria-hidden="true"
             style={{ width: pill.w, height: pill.h, transform: `translate(${pill.x}px, ${pill.y}px)` }}
           />

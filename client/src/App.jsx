@@ -85,7 +85,7 @@ export default function App() {
     // the phone status bar and installed-app title bar follow the chosen theme
     document.querySelectorAll('meta[name="theme-color"]').forEach((m) => {
       m.removeAttribute('media');
-      m.content = theme === 'dark' ? '#161a28' : '#ffffff';
+      m.content = theme === 'dark' ? '#1c1c1e' : '#f9f9fb';
     });
     document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]')?.setAttribute('content', theme === 'dark' ? 'black' : 'default');
     localStorage.theme = theme;

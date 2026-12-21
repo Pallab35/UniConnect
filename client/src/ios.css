@@ -1,0 +1,263 @@
+/* Native iOS look (iOS 27 style), loaded last.
+   - Apple system colours, the iPhone system font, grouped background with plain white (or black) cards.
+   - Liquid Glass only where iOS uses it: the top bar, the floating tab bar, menus and pop-ups.
+     Glass has a bright top edge and a thin darker rim, like iOS 27.
+   - No coloured glow. On HDR and wide-colour screens the colours use the brighter Display P3 versions
+     and the glass edges get a brighter highlight, which is how iOS itself uses HDR.
+   To go back to the old look, remove the ios.css import in main.jsx. */
+
+/* html:root is only there to win over the older colour rules in styles.css */
+html:root[data-theme] {
+  --i-blue: #007aff;
+  --i-red: #ff3b30;
+  --i-green: #34c759;
+  --i-orange: #ff9500;
+  --i-indigo: #5856d6;
+  --i-bg: #f2f2f7; /* grouped background */
+  --i-card: #ffffff; /* grouped cell */
+  --i-fill: rgba(120, 120, 128, 0.12); /* buttons, fields */
+  --i-fill2: rgba(120, 120, 128, 0.2); /* hover, pressed */
+  --i-label: #000000;
+  --i-label2: rgba(60, 60, 67, 0.62);
+  --i-sep: rgba(60, 60, 67, 0.16);
+  --i-glass: rgba(255, 255, 255, 0.72);
+  --i-glass-bar: rgba(255, 255, 255, 0.84); /* floating tab bar */
+  --i-glass-solid: rgba(250, 250, 252, 0.94);
+  --i-rim: rgba(0, 0, 0, 0.08); /* thin darker edge around glass */
+  --i-shine: rgba(255, 255, 255, 0.9); /* bright top edge of glass */
+  --i-lift: 0 10px 34px rgba(0, 0, 0, 0.12), 0 1px 3px rgba(0, 0, 0, 0.06);
+  --i-font: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro Display', 'Helvetica Neue', 'Segoe UI', Roboto, system-ui, sans-serif;
+
+  /* the older colour names used across the app now point at the iOS colours */
+  --bg: var(--i-bg); --card: var(--i-card); --soft: var(--i-fill); --chip: #e5e5ea; --ink: var(--i-label);
+  --mute: var(--i-label2); --line: var(--i-sep); --brand: var(--i-blue); --red: var(--i-red); --danger: var(--i-red);
+  --shadow: none;
+  --g-accent: var(--i-blue); --g-accent-hover: #0068d9; --g-accent-text: var(--i-blue); --g-tint: rgba(0, 122, 255, 0.12);
+  --g-bg: var(--i-card); --g-bg2: var(--i-glass-solid); --g-field: var(--i-fill); --g-soft: var(--i-fill); --g-line: var(--i-sep);
+  --g-edge: var(--i-shine); --g-shine: transparent; --g-mute: var(--i-label2); --g-red: var(--i-red); --g-shadow: none;
+  background: var(--i-bg);
+}
+html:root[data-theme='dark'] {
+  --i-blue: #0a84ff;
+  --i-red: #ff453a;
+  --i-green: #30d158;
+  --i-orange: #ff9f0a;
+  --i-indigo: #5e5ce6;
+  --i-bg: #000000;
+  --i-card: #1c1c1e;
+  --i-fill: rgba(118, 118, 128, 0.24);
+  --i-fill2: rgba(118, 118, 128, 0.36);
+  --i-label: #ffffff;
+  --i-label2: rgba(235, 235, 245, 0.6);
+  --i-sep: rgba(84, 84, 88, 0.55);
+  --i-glass: rgba(30, 30, 32, 0.68);
+  --i-glass-bar: rgba(36, 36, 38, 0.84);
+  --i-glass-solid: rgba(28, 28, 30, 0.96);
+  --i-rim: rgba(0, 0, 0, 0.5);
+  --i-shine: rgba(255, 255, 255, 0.16);
+  --i-lift: 0 12px 40px rgba(0, 0, 0, 0.6);
+  --chip: #3a3a3c; --g-accent-hover: #3395ff; --g-tint: rgba(10, 132, 255, 0.2);
+  background: var(--i-bg);
+}
+
+/* wide-colour and HDR screens: the same colours iOS uses there */
+@media (color-gamut: p3) {
+  html:root[data-theme] { --i-blue: color(display-p3 0 0.48 1); --i-red: color(display-p3 1 0.23 0.19); --i-green: color(display-p3 0.2 0.78 0.35); }
+  html:root[data-theme='dark'] { --i-blue: color(display-p3 0.04 0.52 1); --i-red: color(display-p3 1 0.27 0.23); --i-green: color(display-p3 0.19 0.82 0.35); }
+}
+@media (dynamic-range: high) {
+  html:root[data-theme] { --i-shine: rgba(255, 255, 255, 1); dynamic-range-limit: no-limit; /* HDR photos keep their full brightness */ }
+  html:root[data-theme='dark'] { --i-shine: rgba(255, 255, 255, 0.24); }
+}
+
+/* ---------- type and page ---------- */
+html[data-theme] body { font-family: var(--i-font); color: var(--i-label); letter-spacing: -0.01em; -webkit-font-smoothing: antialiased; }
+html[data-theme] :is(h1, h2, h3, .brand) { font-family: var(--i-font); letter-spacing: -0.025em; }
+html[data-theme] :is(button, input, textarea, select) { font-family: var(--i-font); }
+html[data-theme] body::before { content: none; } /* no colour blobs: iOS uses a plain grouped background */
+html[data-theme] .mute { color: var(--i-label2); }
+html[data-theme] .link { color: var(--i-blue); }
+html[data-theme] :is(.link.danger, .danger) { color: var(--i-red); }
+html[data-theme] hr, html[data-theme] .actions { border-color: var(--i-sep); }
+
+/* ---------- cards: plain grouped cells ---------- */
+html[data-theme] :is(.card, .authcard, .lf-item, .pcard) {
+  background-color: var(--i-card); background-image: none; border: 0; border-radius: 22px; box-shadow: none;
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+html[data-theme] :is(.ficon, .dbadge, .pill) { background: var(--i-fill); border: 0; box-shadow: none; border-radius: 12px; }
+html[data-theme] .dbadge { color: var(--i-red); }
+html[data-theme] .dbadge b { color: var(--i-label); font-weight: 600; }
+html[data-theme] .avatar { box-shadow: none; }
+/* no photo: grey circle with a white figure, like iOS Contacts */
+html[data-theme] span.avatar { background: linear-gradient(180deg, #a5a5ad, #85858d); color: #fff; }
+html[data-theme] .hf-date { background: var(--i-fill); color: var(--i-red); }
+html[data-theme] .hf-date b { color: var(--i-label); }
+html[data-theme] .ring { box-shadow: 0 0 0 4px var(--i-card); }
+html[data-theme] .cover { background: linear-gradient(160deg, var(--i-blue), var(--i-indigo)); }
+html[data-theme] .hf-hero { background: linear-gradient(160deg, var(--i-blue), var(--i-indigo)) !important; box-shadow: none; }
+html[data-theme] .hf-hero .hf-cta { color: var(--i-blue); }
+html[data-theme] :is(.lf-bubble, .hp-best, .lf-claim, .lf-match, .reposted-content) { background-color: var(--i-fill); border: 0; border-radius: 14px; }
+html[data-theme] .nt-row.unread { background-color: var(--g-tint); border-color: transparent; }
+
+/* ---------- top bar and tab bar: Liquid Glass ---------- */
+html[data-theme] .top {
+  background-color: var(--i-glass); background-image: none;
+  -webkit-backdrop-filter: blur(30px) saturate(180%); backdrop-filter: blur(30px) saturate(180%);
+  border-bottom: 0.5px solid var(--i-sep); box-shadow: none;
+}
+html[data-theme] .tabs { background: var(--i-fill); }
+html[data-theme] .tab { color: var(--i-label2); }
+html[data-theme] .tab.active { color: var(--i-blue); }
+html[data-theme] .tab:hover { background: transparent; color: var(--i-label); }
+html[data-theme] .tab.active:hover { color: var(--i-blue); }
+html[data-theme] .tab svg, html[data-theme] .tab.active svg { filter: none; transform: none; }
+html[data-theme] .tabs-pill { background: var(--i-card); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12), inset 0 0 0 0.5px var(--i-rim); }
+html[data-theme='dark'] .tabs-pill { background: rgba(118, 118, 128, 0.36); box-shadow: none; }
+html[data-theme] .tbtn, html[data-theme] .avbtn { background: transparent; box-shadow: none; border: 0; color: var(--i-blue); }
+html[data-theme] .tbtn:hover { background: var(--i-fill); }
+html[data-theme] .badge { background: var(--i-red); box-shadow: none; font-weight: 600; }
+
+@media (max-width: 1024px) {
+  /* no blur on the phone top bar: a blurred parent would trap the fixed tab bar inside it */
+  html[data-theme] .top { background-color: var(--i-glass-solid); border-bottom: 0.5px solid var(--i-sep); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  /* floating glass tab bar, as in iOS 26 and 27 */
+  html[data-theme] .tabs {
+    background-color: var(--i-glass-bar);
+    -webkit-backdrop-filter: blur(24px) saturate(190%); backdrop-filter: blur(24px) saturate(190%);
+    border: 0; box-shadow: var(--i-lift), inset 0 1px 0 var(--i-shine), 0 0 0 0.5px var(--i-rim);
+  }
+  html[data-theme] .tabs-pill { background: var(--i-fill); box-shadow: none; }
+  html[data-theme='dark'] .tabs-pill { background: rgba(118, 118, 128, 0.32); }
+  html[data-theme='dark'] .tab.active { color: var(--i-blue); }
+  html[data-theme] .tab::after { font-size: 10px; font-weight: 600; letter-spacing: 0; }
+}
+
+/* ---------- buttons ---------- */
+html[data-theme] .primary {
+  background: var(--i-blue); color: #fff; border: 0; border-radius: 999px; box-shadow: none; font-weight: 600;
+}
+html[data-theme] .primary:hover { background: var(--i-blue); filter: brightness(1.08); }
+html[data-theme] :is(.outline, button:not([class]), .evctrl button:not(.primary), .lf-tabs button:not(.primary), .nt-top button:not(.link),
+  .lf-actions button:not(.link):not(.primary), .seg button, .tag, .hf-chip, .ch-tool) {
+  background-color: var(--i-fill); border: 0; border-radius: 999px; box-shadow: none; color: var(--i-label); font-weight: 500;
+}
+html[data-theme] .outline { color: var(--i-blue); font-weight: 600; }
+html[data-theme] :is(.outline, button:not([class]), .evctrl button:not(.primary), .lf-tabs button:not(.primary), .nt-top button:not(.link),
+  .lf-actions button:not(.link):not(.primary), .seg button, .hf-chip, .ch-tool):not(:disabled):hover { background-color: var(--i-fill2); border-color: transparent; }
+/* the selected chip is solid blue. :not(#_) only raises the priority above the plain button rules. */
+html[data-theme] :is(button.on, .lf-tabs button.on, .nt-top button.on):not(#_) { background-color: var(--i-blue); color: #fff; border-color: transparent; }
+html[data-theme] :is(button.on, .lf-tabs button.on, .nt-top button.on):not(#_):hover { background-color: var(--i-blue); filter: brightness(1.08); }
+html[data-theme] .brandtag { background-color: var(--g-tint); color: var(--i-blue); }
+html[data-theme] .hf-chip svg { color: var(--i-blue); }
+html[data-theme] .link:hover, html[data-theme] .who:hover { text-decoration: none; opacity: 0.7; }
+
+/* segmented controls (feed tabs, help tabs): grey track with a raised white thumb */
+html[data-theme] :is(.hf-tabs, .seg) { background: var(--i-fill); border-radius: 999px; padding: 3px; gap: 2px; box-shadow: none; }
+html[data-theme] .hf-tabs.card { background: var(--i-fill); }
+html[data-theme] :is(.hf-tabs, .seg) button { background: transparent; color: var(--i-label); font-weight: 500; padding: 6px 10px; }
+html[data-theme] :is(.hf-tabs, .seg) button:not(:disabled):hover { background: transparent; }
+html[data-theme] :is(.hf-tabs, .seg) button.on:not(#_), html[data-theme] :is(.hf-tabs, .seg) button.on:not(#_):hover {
+  background: var(--i-card); color: var(--i-label); font-weight: 600; filter: none; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1), 0 0 0 0.5px var(--i-rim);
+}
+html[data-theme='dark'] :is(.hf-tabs, .seg) button.on:not(#_) { background: #636366; }
+html[data-theme] .hf-follow { border: 0; background: var(--i-fill); color: var(--i-blue); font-weight: 600; }
+html[data-theme] .hf-follow.on:not(#_) { background: var(--i-fill); color: var(--i-label2); }
+
+/* post actions: plain icons, red heart */
+html[data-theme] .act { color: var(--i-label2); }
+html[data-theme] .act:hover { background: var(--i-fill); color: var(--i-label); }
+html[data-theme] .act:hover svg { transform: none; filter: none; }
+html[data-theme] .act.liked, html[data-theme] .act.like:hover { color: var(--i-red); }
+html[data-theme] .act.liked svg { filter: none; }
+html[data-theme] .act.open { color: var(--i-blue); background: transparent; }
+html[data-theme] :is(.act.reposted, .act.repost:hover) { color: var(--i-green); background: transparent; }
+
+/* ---------- fields ---------- */
+html[data-theme] input:not([type='checkbox']):not([type='radio']):not([type='file']), html[data-theme] textarea, html[data-theme] select {
+  background-color: var(--i-fill); border: 0; border-radius: 12px; box-shadow: none; color: var(--i-label);
+}
+html[data-theme] :is(input, textarea, select):focus { box-shadow: none; outline: none; }
+html[data-theme] :is(input, textarea, select):focus-visible { box-shadow: 0 0 0 2px var(--i-blue); }
+html[data-theme] ::placeholder { color: var(--i-label2); opacity: 1; }
+html[data-theme] .searchbox { background: var(--i-fill); border: 0; border-radius: 12px; box-shadow: none; padding: 6px 10px; }
+html[data-theme] .searchbox .chip { background: transparent; color: var(--i-label2); width: 28px; height: 28px; }
+html[data-theme] .searchbox input:focus-visible { box-shadow: none; }
+html[data-theme] .left .searchbox { background: var(--i-card); }
+html[data-theme] .left .searchbox input { background: transparent; }
+html[data-theme] input[type='checkbox'], html[data-theme] input[type='radio'] { accent-color: var(--i-blue); }
+
+/* ---------- menus and pop-ups: Liquid Glass ---------- */
+html[data-theme] :is(.drop, .drop.acct, .results, .pmenu-list.card) {
+  background-color: var(--i-glass-solid); background-image: none;
+  -webkit-backdrop-filter: blur(30px) saturate(180%); backdrop-filter: blur(30px) saturate(180%);
+  border: 0; border-radius: 22px; box-shadow: var(--i-lift), inset 0 1px 0 var(--i-shine), 0 0 0 0.5px var(--i-rim);
+}
+html[data-theme] :is(.acct-me, .acct-item, .pmenu-list button, .sr-row) { color: var(--i-label); text-shadow: none; }
+html[data-theme] :is(.acct-me, .acct-item, .pmenu-list button, .sr-row):not(:disabled):hover { background: var(--i-fill); box-shadow: none; text-shadow: none; }
+html[data-theme] :is(.acct-item, .pmenu-list button) svg { color: var(--i-label); filter: none; }
+html[data-theme] :is(.acct-item.out, .pmi.danger), html[data-theme] :is(.acct-item.out, .pmi.danger) svg { color: var(--i-red); }
+html[data-theme] :is(.acct-item.out, .pmi.danger):not(:disabled):hover { background: var(--i-fill); box-shadow: none; }
+html[data-theme] .acct-line { border-top: 0.5px solid var(--i-sep); }
+html[data-theme] .sr-row.on { background: var(--i-fill); }
+
+html[data-theme] dialog {
+  background-color: var(--i-card); background-image: none; color: var(--i-label);
+  border: 0; border-radius: 28px; box-shadow: var(--i-lift), 0 0 0 0.5px var(--i-rim);
+}
+html[data-theme] dialog::backdrop { background: rgba(0, 0, 0, 0.32); -webkit-backdrop-filter: none; backdrop-filter: none; }
+@media (max-width: 700px) {
+  /* pop-ups are bottom sheets with a grabber */
+  html[data-theme] .lf-dialog { border-radius: 28px 28px 0 0; }
+  html[data-theme] .lf-dialog::before {
+    content: ''; display: block; width: 36px; height: 5px; margin: -4px auto 8px; border-radius: 3px; background: var(--i-fill2);
+  }
+}
+
+/* ---------- chat: iMessage style ---------- */
+html[data-theme] .ch-panel {
+  --bg: var(--i-card); --fg: var(--i-label); --soft: var(--i-fill); --line: var(--i-sep); --mute: var(--i-label2);
+  background-color: var(--i-card); -webkit-backdrop-filter: none; backdrop-filter: none;
+  border: 0; border-radius: 26px; box-shadow: var(--i-lift), 0 0 0 0.5px var(--i-rim);
+}
+html[data-theme] .ch-head { background: var(--i-glass-solid); color: var(--i-label); box-shadow: none; border-bottom: 0.5px solid var(--i-sep); }
+html[data-theme] :is(.ch-title, .ch-head b) { color: var(--i-label); }
+html[data-theme] .ch-title span { color: var(--i-label2); opacity: 1; }
+html[data-theme] :is(.ch-x, .ch-back) { background: var(--i-fill); color: var(--i-blue); }
+html[data-theme] :is(.ch-x, .ch-back):hover { background: var(--i-fill2); }
+html[data-theme] .ch-head :is(button, a) svg { color: var(--i-blue); }
+html[data-theme] .ch-msg { background: #e9e9eb; border: 0; color: #000; border-radius: 18px; box-shadow: none; }
+html[data-theme='dark'] .ch-msg { background: #26252a; color: #fff; }
+html[data-theme] .ch-msg.me { background: var(--i-blue); color: #fff; box-shadow: none; }
+html[data-theme] :is(.ch-fab, .ch-send, .ch-btn:not(.alt), .ch-count) { background: var(--i-blue); border: 0; }
+html[data-theme] .ch-fab { box-shadow: 0 6px 20px rgba(0, 0, 0, 0.2); }
+html[data-theme] .ch-fab:hover { background: var(--i-blue); filter: brightness(1.08); box-shadow: 0 6px 20px rgba(0, 0, 0, 0.2); }
+html[data-theme] :is(.ch-send, .ch-btn):hover { background: var(--i-blue); filter: brightness(1.08); }
+html[data-theme] .ch-btn.alt { background: var(--i-fill); color: var(--i-label); }
+html[data-theme] .ch-form input { background: var(--i-fill); border: 0; }
+html[data-theme] .ch-item:hover { background: var(--i-fill); }
+html[data-theme] .ch-dot { background: var(--i-green); box-shadow: none; }
+html[data-theme] :is(.ch-picker, .ch-pending) { background: var(--i-glass-solid); }
+
+/* ---------- status colours ---------- */
+html[data-theme] .lf-badge { background: rgba(52, 199, 89, 0.16); color: #248a3d; }
+html[data-theme] .lf-badge.lost { background: rgba(255, 59, 48, 0.14); color: #d70015; }
+html[data-theme] .lf-status { background: rgba(255, 149, 0, 0.16); color: #c93400; }
+html[data-theme] .lf-status.done { background: rgba(52, 199, 89, 0.16); color: #248a3d; }
+html[data-theme='dark'] .lf-badge { color: #30d158; }
+html[data-theme='dark'] .lf-badge.lost { color: #ff6961; }
+html[data-theme='dark'] .lf-status { color: #ffb340; }
+html[data-theme='dark'] .lf-status.done { color: #30d158; }
+
+/* people who ask for less transparency get solid bars and menus */
+@media (prefers-reduced-transparency: reduce) {
+  html:root[data-theme] { --i-glass: var(--i-card); --i-glass-solid: var(--i-card); --i-glass-bar: var(--i-card); }
+}
+
+/* phone search sheet and the install card follow the iOS colours too */
+html[data-theme] .msearch { background-color: var(--i-glass-solid); }
+html[data-theme] .pwa-card { background: var(--i-glass-solid); color: var(--i-label); border: 0; box-shadow: var(--i-lift), 0 0 0 0.5px var(--i-rim); }
+html[data-theme] .lf-photo { background: var(--i-fill); }
+html[data-theme] .hp-course.on { background-color: var(--g-tint); color: var(--i-blue); }
+html[data-theme] .hp-courses .hp-course { border: 0; background-color: var(--i-fill); }
+html[data-theme] .hp-courses .hp-course.on { border: 0; background-color: var(--i-blue); color: #fff; }

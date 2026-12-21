@@ -1,8 +1,5 @@
-/* iOS-style motion and HDR glow, loaded last.
+/* iOS-style motion. The iOS look itself (colours, glass, HDR) lives in ios.css.
    - Spring motion: things grow in, settle with a small bounce, and squeeze a little when pressed.
-   - Glass: menus, pop-ups and the chat panel blur what is behind them and have a bright top edge.
-   - HDR glow: on wide-colour and HDR screens the blue, red and green get brighter and glow softly.
-     Plain screens keep the normal colours with a lighter glow.
    It only uses opacity and the scale/translate properties (never transform), so it never
    fights the layout rules in responsive.css. To switch it off, remove the motion.css import in main.jsx. */
 
@@ -10,14 +7,7 @@ html[data-theme] {
   --m-spring: cubic-bezier(0.34, 1.56, 0.64, 1); /* bouncy */
   --m-soft: cubic-bezier(0.25, 1.2, 0.5, 1); /* gentle */
   --m-out: cubic-bezier(0.22, 1, 0.36, 1); /* quick start, slow finish */
-  --m-accent: var(--g-accent);
-  --m-red: #ff3b5c;
-  --m-green: #31c75a;
-  --m-glow: rgba(47, 97, 232, 0.35);
-  --m-glow-red: rgba(255, 59, 92, 0.35);
-  --m-rim: rgba(255, 255, 255, 0.9);
 }
-html[data-theme='dark'] { --m-glow: rgba(91, 140, 255, 0.45); --m-rim: rgba(255, 255, 255, 0.28); }
 
 /* real spring curves where the browser supports them */
 @supports (transition-timing-function: linear(0, 1)) {
@@ -70,13 +60,6 @@ html[data-theme] .msearch-wrap > * { animation: m-drop 0.35s var(--m-out) backwa
 /* rows inside a menu do not squeeze, only the menu's own buttons change colour */
 html[data-theme] :is(.drop, .results, .pmenu-list) button:not(:disabled):active { scale: none; }
 
-/* menus open from the top bar, so they stay nearly solid and easy to read */
-html[data-theme] :is(.drop.acct, .drop, .results, .pmenu-list.card) { background-color: rgba(255, 255, 255, 0.96); }
-html[data-theme='dark'] :is(.drop.acct, .drop, .results, .pmenu-list.card) { background-color: rgba(30, 34, 50, 0.97); }
-
-/* pop-ups and the chat panel get a bright top edge */
-html[data-theme] :is(dialog, .ch-panel) { box-shadow: 0 20px 50px rgba(20, 30, 80, 0.22), inset 0 1px 0 var(--m-rim), inset 0 0 0 0.5px var(--g-line); }
-html[data-theme='dark'] :is(dialog, .ch-panel) { box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55), inset 0 1px 0 var(--m-rim), inset 0 0 0 0.5px var(--g-line); }
 
 /* ---------- small moments ---------- */
 html[data-theme] .badge { animation: m-bubble 0.6s var(--m-spring) backwards; }
@@ -87,65 +70,6 @@ html[data-theme] .tabs-pill.slide { transition: translate 0.5s var(--m-soft), tr
 html[data-theme] .nt-row { animation: m-rise 0.6s var(--m-soft) backwards; }
 html[data-theme] img { animation: m-fade 0.4s ease backwards; }
 
-/* ---------- glow ---------- */
-html[data-theme] .primary { box-shadow: 0 4px 16px var(--m-glow), inset 0 1px 0 rgba(255, 255, 255, 0.4); }
-html[data-theme] .primary:hover { box-shadow: 0 6px 22px var(--m-glow), inset 0 1px 0 rgba(255, 255, 255, 0.45); }
-html[data-theme] .tabs-pill { box-shadow: inset 0 0 0 1px var(--m-accent), 0 0 14px var(--m-glow); }
-html[data-theme] .badge { background: var(--m-red); box-shadow: 0 0 0 2px var(--g-bg2), 0 0 10px var(--m-glow-red); }
-html[data-theme] .act.liked { color: var(--m-red); }
-html[data-theme] .act.liked svg { filter: drop-shadow(0 0 4px var(--m-glow-red)); }
-html[data-theme] .ch-dot { background: var(--m-green); box-shadow: 0 0 6px rgba(49, 199, 90, 0.55); }
-html[data-theme] :is(input, textarea, select):focus { box-shadow: 0 0 0 3px var(--g-tint), 0 0 16px var(--m-glow); }
-
-/* hover glow (mouse and trackpad only, so taps on phones do not leave a glow behind).
-   On HDR screens the same rules glow brighter, because --m-glow gets brighter there. */
-@media (hover: hover) {
-  html[data-theme] .primary:not(:disabled):hover { box-shadow: 0 6px 24px var(--m-glow), 0 0 0 1px var(--m-glow), inset 0 1px 0 rgba(255, 255, 255, 0.5); }
-  html[data-theme] :is(.outline, button:not([class]), .seg button, .evctrl button:not(.primary), .lf-tabs button:not(.primary), .tag, .ch-tool, .tbtn):not(:disabled):hover {
-    box-shadow: 0 0 0 1px var(--m-accent), 0 0 18px var(--m-glow);
-  }
-  html[data-theme] .tab:hover { color: var(--g-accent-text); }
-  html[data-theme] .tab:hover svg, html[data-theme] .tab.active svg { filter: drop-shadow(0 0 6px var(--m-glow)); }
-  html[data-theme] .act:hover svg { filter: drop-shadow(0 0 5px currentColor); }
-  html[data-theme] button:is(.acct-me, .acct-item, .pmi):not(:disabled):hover {
-    background: var(--g-tint); box-shadow: inset 0 0 0 1px var(--m-glow), 0 0 16px var(--m-glow); text-shadow: 0 0 12px var(--m-glow);
-  }
-  html[data-theme] :is(.acct-item, .pmi):not(:disabled):hover svg { filter: drop-shadow(0 0 5px var(--m-glow)); }
-  html[data-theme] button:is(.acct-item.out, .pmi.danger):not(:disabled):hover {
-    background: color-mix(in srgb, var(--m-red) 12%, transparent); box-shadow: inset 0 0 0 1px var(--m-glow-red), 0 0 16px var(--m-glow-red); text-shadow: 0 0 12px var(--m-glow-red);
-  }
-  html[data-theme] .ch-fab:hover { box-shadow: 0 8px 30px var(--m-glow), 0 0 44px var(--m-glow); }
-  html[data-theme] :is(.sr-row, .ch-item, .lf-item, .pclick):hover { box-shadow: 0 0 0 1px var(--m-glow), 0 0 18px var(--m-glow); }
-  html[data-theme] .avbtn:hover { box-shadow: 0 0 0 2px var(--m-accent), 0 0 16px var(--m-glow); border-radius: 999px; }
-}
-
-/* wide-colour screens (iPhone, Mac, most new phones): richer Display P3 colours */
-@media (color-gamut: p3) {
-  html[data-theme] {
-    --m-accent: color(display-p3 0.2 0.42 1);
-    --m-red: color(display-p3 1 0.2 0.33);
-    --m-green: color(display-p3 0.2 0.85 0.35);
-  }
-  html[data-theme] .primary, html[data-theme] .ch-head, html[data-theme] .ch-msg.me,
-  html[data-theme] :is(.ch-fab, .ch-send, .ch-btn:not(.alt), .ch-count) { background-color: var(--m-accent); }
-}
-
-/* HDR screens: brighter highlights and a stronger, softer glow */
-@media (dynamic-range: high) {
-  html[data-theme] {
-    --m-glow: color(display-p3 0.25 0.5 1 / 0.6);
-    --m-glow-red: color(display-p3 1 0.2 0.35 / 0.6);
-    --m-rim: rgba(255, 255, 255, 1);
-    dynamic-range-limit: no-limit; /* let HDR photos in posts use the full brightness */
-  }
-  html[data-theme='dark'] { --m-glow: color(display-p3 0.35 0.58 1 / 0.7); --m-rim: rgba(255, 255, 255, 0.4); }
-  html[data-theme] .primary { box-shadow: 0 0 0 0.5px color(display-p3 0.5 0.7 1 / 0.6), 0 6px 22px var(--m-glow), 0 0 40px color(display-p3 0.25 0.5 1 / 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.6); }
-  html[data-theme] .ch-fab { box-shadow: 0 8px 28px var(--m-glow), 0 0 48px color(display-p3 0.3 0.5 1 / 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.5); }
-  html[data-theme] .tabs-pill { box-shadow: inset 0 0 0 1px var(--m-accent), 0 0 22px var(--m-glow); }
-  html[data-theme] .badge { box-shadow: 0 0 0 2px var(--g-bg2), 0 0 14px var(--m-glow-red); }
-  html[data-theme] .act.liked svg { filter: drop-shadow(0 0 6px var(--m-glow-red)); }
-  html[data-theme='dark'] .card { box-shadow: var(--g-shadow), inset 0 1px 0 var(--m-rim); }
-}
 
 @keyframes m-fade { from { opacity: 0; } }
 @keyframes m-menu-out { to { opacity: 0; scale: 0.4; } }

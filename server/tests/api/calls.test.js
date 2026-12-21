@@ -109,6 +109,32 @@ describe('Calls', () => {
       expect(log.call.missed).toBe(false);
     });
 
+    test('the caller hears "Ringing" once the callee\'s device shows the call, only once', async () => {
+      const { a, b, conn } = await connected();
+      const sa = await socket(a);
+      const sb = await socket(b);
+      const { id } = await ask(sa, 'call:start', { conn, video: false });
+      const rang = jest.fn();
+      sa.on('call:ringing', rang);
+      sb.emit('call:ringing', { id });
+      sb.emit('call:ringing', { id });
+      sa.emit('call:ringing', { id }); // the caller cannot fake it
+      await pause(100);
+      expect(rang).toHaveBeenCalledTimes(1);
+      expect(rang.mock.calls[0][0]).toEqual({ id });
+    });
+
+    test('call state (muted, camera off) passes to the other person during a call', async () => {
+      const { a, b, conn } = await connected();
+      const sa = await socket(a);
+      const sb = await socket(b);
+      const { id } = await ask(sa, 'call:start', { conn, video: true });
+      await ask(sb, 'call:accept', { id });
+      const got = next(sa, 'call:signal');
+      sb.emit('call:signal', { id, data: { state: { mic: false, cam: true, screen: false } } });
+      expect((await got).data.state).toEqual({ mic: false, cam: true, screen: false });
+    });
+
     test('declining tells the caller and logs a declined call', async () => {
       const { a, b, conn } = await connected();
       const sa = await socket(a);

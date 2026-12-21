@@ -34,7 +34,7 @@ A social platform for university students (CSE 327 project). Students build a pr
 - One-to-one chat with connection requests, photo and file attachments, reactions and read receipts
 - Online status and "active 3h ago"
 - The whole UI updates live over Socket.IO (new posts, comments, reports, notifications)
-- Voice and video calls from any chat (WebRTC, peer to peer): full-screen call screen, ringing, mute, camera on/off, front/back camera, call log lines in the chat ("Missed voice call", "Video call 2:05")
+- Voice and video calls from any chat (WebRTC, peer to peer, encrypted): iOS-style call screen with Calling/Ringing status, Accept, Decline, "Voice only" and quick-reply messages; in the call Mute, camera on/off (also turns a voice call into video), front/back camera, screen sharing on computers, connection quality bars, auto-reconnect, "is muted"/"camera off" badges, a ring that moves with their voice, minimise to a floating bubble, drag the small video, keys M/V/Enter/Esc; call log lines in the chat and "Call again" when a call ends
 
 **Notifications**
 - Likes, comments, replies, follows, moderation decisions and role invitations, delivered live

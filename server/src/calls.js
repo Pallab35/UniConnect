@@ -4,7 +4,8 @@
 //
 // Client events:   call:start {conn, video}   call:accept {id}   call:decline {id}
 //                  call:end {id}   call:signal {id, data}   call:pending
-// Server events:   call:incoming   call:accepted   call:taken   call:signal   call:ended
+//                  call:ringing {id} (callee's device shows the call)
+// Server events:   call:incoming   call:ringing   call:accepted   call:taken   call:signal   call:ended
 const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
 const Connection = require('./models/Connection');
@@ -111,6 +112,14 @@ function attach(s) {
     toUser(uid, 'call:taken', { id: c.id, by: s.id }); // other open tabs and devices stop ringing
     toSock(c.fromSock, 'call:accepted', { id: c.id });
     reply(ack, { ok: true, call: view(c) });
+  });
+
+  // the callee's phone or computer is showing the call: the caller sees "Ringing" instead of "Calling"
+  s.on('call:ringing', (d) => {
+    const c = get(d);
+    if (!c || c.state !== 'ringing' || c.to !== uid || c.rang) return;
+    c.rang = true;
+    toSock(c.fromSock, 'call:ringing', { id: c.id });
   });
 
   s.on('call:decline', (d) => { decline(String(d && d.id), uid); });

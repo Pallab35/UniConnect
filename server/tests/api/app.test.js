@@ -8,14 +8,6 @@ const { Post, Event } = require('../../src/models');
 useTestDb();
 
 describe('App-wide API', () => {
-  test('the Android app is listed, so its APK opens the site full screen', async () => {
-    const res = await request(app).get('/.well-known/assetlinks.json');
-    expect(res.status).toBe(200);
-    expect(res.headers['content-type']).toMatch(/application\/json/);
-    expect(res.body[0].target.package_name).toBe('com.yeasinmd.uniconnect');
-    expect(res.body[0].target.sha256_cert_fingerprints[0]).toMatch(/^([0-9A-F]{2}:){31}[0-9A-F]{2}$/);
-  });
-
   describe('GET /api/search', () => {
     test('finds people, posts and events in one search', async () => {
       const me = await makeUser({ name: 'Robotics Fan', username: 'robofan' });

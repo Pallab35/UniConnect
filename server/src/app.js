@@ -127,17 +127,6 @@ app.get("/api/search", auth, wrap(async (req, res) => {
   res.json({ users, posts, events });
 }));
 
-// The Android app (APK) opens this site full screen, without a browser address bar, only when the site
-// lists the app here: its package name and the fingerprint of the key the APK is signed with.
-app.get("/.well-known/assetlinks.json", (req, res) => res.json([{
-  relation: ["delegate_permission/common.handle_all_urls"],
-  target: {
-    namespace: "android_app",
-    package_name: "com.yeasinmd.uniconnect",
-    sha256_cert_fingerprints: ["2C:B2:DD:B5:3B:17:1D:C6:4B:70:93:4F:E0:20:84:D5:36:EF:FC:E9:39:39:17:33:C0:0C:A2:F3:69:E8:FC:71"],
-  },
-}]));
-
 // Production: serve the built React app (client/dist) from this same server,
 // so the site, the API and Socket.IO all live on one address.
 if (require("fs").existsSync(path.join(CLIENT, "index.html"))) {

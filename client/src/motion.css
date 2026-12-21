@@ -3,7 +3,7 @@
    - Glass: menus, pop-ups and the chat panel blur what is behind them and have a bright top edge.
    - HDR glow: on wide-colour and HDR screens the blue, red and green get brighter and glow softly.
      Plain screens keep the normal colours with a lighter glow.
-   It only uses opacity, filter and the scale/translate properties (never transform), so it never
+   It only uses opacity and the scale/translate properties (never transform), so it never
    fights the layout rules in responsive.css. To switch it off, remove the motion.css import in main.jsx. */
 
 html[data-theme] {
@@ -52,27 +52,26 @@ html[data-theme] .ch-fab { transition: background 0.2s, box-shadow 0.3s, scale 0
 html[data-theme] .ch-fab:not(:disabled):active { scale: 0.88; }
 
 /* ---------- menus, search results, pop-ups ---------- */
-html[data-theme] .drop { animation: m-pop 0.5s var(--m-soft) backwards; }
-html[data-theme] .results { animation: m-pop 0.45s var(--m-soft) backwards; transform-origin: top center; }
-html[data-theme] .ch-panel { animation: m-pop 0.55s var(--m-soft) backwards; transform-origin: bottom right; }
-html[data-theme] .ch-picker { animation: m-pop 0.35s var(--m-spring) backwards; }
-html[data-theme] dialog[open] { animation: m-sheet 0.55s var(--m-soft) backwards; }
-html[data-theme] dialog[open]::backdrop { animation: m-fade 0.3s ease backwards; }
-html[data-theme] .msearch-wrap { animation: m-fade 0.25s ease backwards; }
-html[data-theme] .msearch-wrap > * { animation: m-drop 0.5s var(--m-soft) backwards; }
+/* menus open quickly from where they were tapped, like iOS context menus: a short fade and grow,
+   no bounce and no blur (a blur filter switches off the frosted glass while it runs) */
+html[data-theme] .drop { animation: m-menu 0.28s var(--m-out) backwards; transform-origin: top right; }
+html[data-theme] .results { animation: m-menu 0.24s var(--m-out) backwards; transform-origin: top center; }
+html[data-theme] .ch-panel { animation: m-pop 0.45s var(--m-soft) backwards; transform-origin: bottom right; }
+html[data-theme] .ch-picker { animation: m-pop 0.3s var(--m-soft) backwards; }
+html[data-theme] dialog[open] { animation: m-sheet 0.45s var(--m-soft) backwards; }
+html[data-theme] dialog[open]::backdrop { animation: m-fade 0.25s ease backwards; }
+html[data-theme] .msearch-wrap { animation: m-fade 0.2s ease backwards; }
+html[data-theme] .msearch-wrap > * { animation: m-drop 0.35s var(--m-out) backwards; }
+/* rows inside a menu do not squeeze, only the menu's own buttons change colour */
+html[data-theme] :is(.drop, .results) button:not(:disabled):active { scale: none; }
 
-/* frosted glass with a bright top edge on floating pieces */
-html[data-theme] :is(.drop, .results, dialog, .ch-panel) {
-  -webkit-backdrop-filter: blur(30px) saturate(180%); backdrop-filter: blur(30px) saturate(180%);
-  box-shadow: 0 20px 50px rgba(20, 30, 80, 0.22), 0 2px 6px rgba(20, 30, 80, 0.08), inset 0 1px 0 var(--m-rim), inset 0 0 0 0.5px var(--g-line);
-}
-html[data-theme='dark'] :is(.drop, .results, dialog, .ch-panel) {
-  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55), inset 0 1px 0 var(--m-rim), inset 0 0 0 0.5px var(--g-line);
-}
+/* menus open from the top bar, so they stay nearly solid and easy to read */
+html[data-theme] :is(.drop.acct, .drop, .results) { background-color: rgba(255, 255, 255, 0.96); }
+html[data-theme='dark'] :is(.drop.acct, .drop, .results) { background-color: rgba(30, 34, 50, 0.97); }
 
-/* menus open from the top bar, whose own blur hides the page from theirs, so they are nearly solid */
-html[data-theme] :is(.drop.acct, .drop, .results) { background-color: rgba(255, 255, 255, 0.95); }
-html[data-theme='dark'] :is(.drop.acct, .drop, .results) { background-color: rgba(28, 32, 48, 0.96); }
+/* pop-ups and the chat panel get a bright top edge */
+html[data-theme] :is(dialog, .ch-panel) { box-shadow: 0 20px 50px rgba(20, 30, 80, 0.22), inset 0 1px 0 var(--m-rim), inset 0 0 0 0.5px var(--g-line); }
+html[data-theme='dark'] :is(dialog, .ch-panel) { box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55), inset 0 1px 0 var(--m-rim), inset 0 0 0 0.5px var(--g-line); }
 
 /* ---------- small moments ---------- */
 html[data-theme] .badge { animation: m-bubble 0.6s var(--m-spring) backwards; }
@@ -122,8 +121,9 @@ html[data-theme] :is(input, textarea, select):focus { box-shadow: 0 0 0 3px var(
 }
 
 @keyframes m-fade { from { opacity: 0; } }
-@keyframes m-rise { from { opacity: 0; translate: 0 18px; scale: 0.97; filter: blur(4px); } }
-@keyframes m-pop { from { opacity: 0; scale: 0.9; filter: blur(6px); } }
+@keyframes m-rise { from { opacity: 0; translate: 0 18px; scale: 0.97; } }
+@keyframes m-pop { from { opacity: 0; scale: 0.92; } }
+@keyframes m-menu { from { opacity: 0; scale: 0.94; translate: 0 -6px; } }
 @keyframes m-drop { from { opacity: 0; translate: 0 -12px; scale: 0.96; } }
 @keyframes m-sheet { from { opacity: 0; translate: 0 24px; scale: 0.94; } }
 @keyframes m-bubble { from { scale: 0; } }

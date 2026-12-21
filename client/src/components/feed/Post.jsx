@@ -5,6 +5,7 @@ import { Comments } from "../ui/Comments";
 import { api } from "../../utils/api";
 import { ago } from "../../utils/format";
 import { useLive } from "../../utils/live";
+import { useExit } from "../../utils/exit";
 
 export function Post({ p, me, open, onDelete, showComments = false }) {
   const [likes, setLikes] = useState(p.likes.length);
@@ -41,6 +42,7 @@ export function Post({ p, me, open, onDelete, showComments = false }) {
   const own = p.author._id === me._id;
   const staff = me.role !== "student";
   const [menu, setMenu] = useState(false);
+  const [showMenu, closingMenu] = useExit(menu); // the menu shrinks back into the ⋯ button when it closes
   const [ask, setAsk] = useState(null); // 'delete' | 'remove' while waiting for a second click
   const [gone, setGone] = useState("");
   const box = useRef(null);
@@ -143,8 +145,8 @@ export function Post({ p, me, open, onDelete, showComments = false }) {
           <button className="pmenu-btn" aria-label="Post options" aria-expanded={menu} onClick={() => { setMenu(!menu); setAsk(null); }}>
             <Ic size={20} fill="currentColor"><circle cx="5" cy="12" r="1.6" /><circle cx="12" cy="12" r="1.6" /><circle cx="19" cy="12" r="1.6" /></Ic>
           </button>
-          {menu && (
-            <div className="pmenu-list card" role="menu">
+          {showMenu && (
+            <div className={"pmenu-list card" + (closingMenu ? " closing" : "")} role="menu" aria-hidden={closingMenu || undefined}>
               {own && (
                 <button role="menuitem" className="pmi danger" onClick={() => run("delete")}>
                   {ask === "delete" ? "Click again to delete" : "Delete post"}

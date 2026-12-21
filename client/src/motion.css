@@ -43,10 +43,10 @@ html[data-theme] main > .card:nth-child(n + 6) { animation-delay: 0.2s; }
 /* pressing squeezes slightly; letting go springs back */
 html[data-theme] :is(button, .pclick, .lf-item, .ch-item, .sug) {
   transition: background 0.2s, background-color 0.2s, border-color 0.2s, color 0.25s, box-shadow 0.3s, opacity 0.2s,
-    scale 0.5s var(--m-spring);
+    scale 0.5s var(--m-spring), filter 0.3s, text-shadow 0.3s;
 }
-html[data-theme] button:not(:disabled):active { scale: 0.95; transition-duration: 0.2s, 0.2s, 0.2s, 0.25s, 0.3s, 0.2s, 0.08s; }
-html[data-theme] :is(.pclick, .lf-item, .ch-item, .sug):active { scale: 0.985; transition-duration: 0.2s, 0.2s, 0.2s, 0.25s, 0.3s, 0.2s, 0.1s; }
+html[data-theme] button:not(:disabled):active { scale: 0.95; transition-duration: 0.2s, 0.2s, 0.2s, 0.25s, 0.3s, 0.2s, 0.08s, 0.3s, 0.3s; }
+html[data-theme] :is(.pclick, .lf-item, .ch-item, .sug):active { scale: 0.985; transition-duration: 0.2s, 0.2s, 0.2s, 0.25s, 0.3s, 0.2s, 0.1s, 0.3s, 0.3s; }
 html[data-theme] .tab:not(:disabled):active { scale: 0.9; }
 html[data-theme] .ch-fab { transition: background 0.2s, box-shadow 0.3s, scale 0.5s var(--m-spring); }
 html[data-theme] .ch-fab:not(:disabled):active { scale: 0.88; }
@@ -57,6 +57,10 @@ html[data-theme] .ch-fab:not(:disabled):active { scale: 0.88; }
 html[data-theme] .drop { animation: m-menu 0.55s var(--m-spring) backwards; transform-origin: top right; }
 html[data-theme] .drop > * { animation: m-fade 0.25s ease 0.06s backwards; }
 html[data-theme] .results { animation: m-menu 0.5s var(--m-spring) backwards; transform-origin: top center; }
+html[data-theme] .pmenu-list.card { animation: m-menu 0.55s var(--m-spring) backwards; transform-origin: top right; }
+html[data-theme] .pmenu-list > * { animation: m-fade 0.25s ease 0.06s backwards; }
+/* closing: the menu shrinks back into its button and fades out */
+html[data-theme] :is(.drop, .pmenu-list).closing { animation: m-menu-out 0.22s cubic-bezier(0.4, 0, 1, 1) forwards; pointer-events: none; }
 html[data-theme] .ch-panel { animation: m-pop 0.45s var(--m-soft) backwards; transform-origin: bottom right; }
 html[data-theme] .ch-picker { animation: m-pop 0.3s var(--m-soft) backwards; }
 html[data-theme] dialog[open] { animation: m-sheet 0.45s var(--m-soft) backwards; }
@@ -64,11 +68,11 @@ html[data-theme] dialog[open]::backdrop { animation: m-fade 0.25s ease backwards
 html[data-theme] .msearch-wrap { animation: m-fade 0.2s ease backwards; }
 html[data-theme] .msearch-wrap > * { animation: m-drop 0.35s var(--m-out) backwards; }
 /* rows inside a menu do not squeeze, only the menu's own buttons change colour */
-html[data-theme] :is(.drop, .results) button:not(:disabled):active { scale: none; }
+html[data-theme] :is(.drop, .results, .pmenu-list) button:not(:disabled):active { scale: none; }
 
 /* menus open from the top bar, so they stay nearly solid and easy to read */
-html[data-theme] :is(.drop.acct, .drop, .results) { background-color: rgba(255, 255, 255, 0.96); }
-html[data-theme='dark'] :is(.drop.acct, .drop, .results) { background-color: rgba(30, 34, 50, 0.97); }
+html[data-theme] :is(.drop.acct, .drop, .results, .pmenu-list.card) { background-color: rgba(255, 255, 255, 0.96); }
+html[data-theme='dark'] :is(.drop.acct, .drop, .results, .pmenu-list.card) { background-color: rgba(30, 34, 50, 0.97); }
 
 /* pop-ups and the chat panel get a bright top edge */
 html[data-theme] :is(dialog, .ch-panel) { box-shadow: 0 20px 50px rgba(20, 30, 80, 0.22), inset 0 1px 0 var(--m-rim), inset 0 0 0 0.5px var(--g-line); }
@@ -92,6 +96,28 @@ html[data-theme] .act.liked { color: var(--m-red); }
 html[data-theme] .act.liked svg { filter: drop-shadow(0 0 4px var(--m-glow-red)); }
 html[data-theme] .ch-dot { background: var(--m-green); box-shadow: 0 0 6px rgba(49, 199, 90, 0.55); }
 html[data-theme] :is(input, textarea, select):focus { box-shadow: 0 0 0 3px var(--g-tint), 0 0 16px var(--m-glow); }
+
+/* hover glow (mouse and trackpad only, so taps on phones do not leave a glow behind).
+   On HDR screens the same rules glow brighter, because --m-glow gets brighter there. */
+@media (hover: hover) {
+  html[data-theme] .primary:not(:disabled):hover { box-shadow: 0 6px 24px var(--m-glow), 0 0 0 1px var(--m-glow), inset 0 1px 0 rgba(255, 255, 255, 0.5); }
+  html[data-theme] :is(.outline, button:not([class]), .seg button, .evctrl button:not(.primary), .lf-tabs button:not(.primary), .tag, .ch-tool, .tbtn):not(:disabled):hover {
+    box-shadow: 0 0 0 1px var(--m-accent), 0 0 18px var(--m-glow);
+  }
+  html[data-theme] .tab:hover { color: var(--g-accent-text); }
+  html[data-theme] .tab:hover svg, html[data-theme] .tab.active svg { filter: drop-shadow(0 0 6px var(--m-glow)); }
+  html[data-theme] .act:hover svg { filter: drop-shadow(0 0 5px currentColor); }
+  html[data-theme] button:is(.acct-me, .acct-item, .pmi):not(:disabled):hover {
+    background: var(--g-tint); box-shadow: inset 0 0 0 1px var(--m-glow), 0 0 16px var(--m-glow); text-shadow: 0 0 12px var(--m-glow);
+  }
+  html[data-theme] :is(.acct-item, .pmi):not(:disabled):hover svg { filter: drop-shadow(0 0 5px var(--m-glow)); }
+  html[data-theme] button:is(.acct-item.out, .pmi.danger):not(:disabled):hover {
+    background: color-mix(in srgb, var(--m-red) 12%, transparent); box-shadow: inset 0 0 0 1px var(--m-glow-red), 0 0 16px var(--m-glow-red); text-shadow: 0 0 12px var(--m-glow-red);
+  }
+  html[data-theme] .ch-fab:hover { box-shadow: 0 8px 30px var(--m-glow), 0 0 44px var(--m-glow); }
+  html[data-theme] :is(.sr-row, .ch-item, .lf-item, .pclick):hover { box-shadow: 0 0 0 1px var(--m-glow), 0 0 18px var(--m-glow); }
+  html[data-theme] .avbtn:hover { box-shadow: 0 0 0 2px var(--m-accent), 0 0 16px var(--m-glow); border-radius: 999px; }
+}
 
 /* wide-colour screens (iPhone, Mac, most new phones): richer Display P3 colours */
 @media (color-gamut: p3) {
@@ -122,6 +148,7 @@ html[data-theme] :is(input, textarea, select):focus { box-shadow: 0 0 0 3px var(
 }
 
 @keyframes m-fade { from { opacity: 0; } }
+@keyframes m-menu-out { to { opacity: 0; scale: 0.4; } }
 @keyframes m-rise { from { opacity: 0; translate: 0 18px; scale: 0.97; } }
 @keyframes m-pop { from { opacity: 0; scale: 0.92; } }
 @keyframes m-menu { 0% { opacity: 0; scale: 0.3; } 25% { opacity: 1; } }

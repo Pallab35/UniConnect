@@ -6,6 +6,7 @@ import { ChatTab } from '../chat/ChatTab';
 import { Ic, ICON_PATHS } from '../ui/Icon';
 import { SearchBar } from '../search/SearchBar';
 import { Copyright } from '../ui/Copyright';
+import { useExit } from '../../utils/exit';
 
 export function Header({ me, theme, setTheme, view, setView, setMenu, menu, unread, badges, onVisit, open }) {
   const go = (t) => { setView({ t }); setMenu(false); onVisit(); };
@@ -21,6 +22,7 @@ export function Header({ me, theme, setTheme, view, setView, setMenu, menu, unre
   }, [searching]);
   useEffect(() => setSearching(false), [view]);
   const [pos, setPos] = useState(null);
+  const [showMenu, closingMenu] = useExit(menu); // the menu shrinks back into the button when it closes
   useEffect(() => {
     if (!menu) return undefined;
     const place = () => {
@@ -123,8 +125,8 @@ export function Header({ me, theme, setTheme, view, setView, setMenu, menu, unre
           <button ref={avRef} className="avbtn" aria-label="Account menu" aria-expanded={menu} onClick={() => setMenu(!menu)}>
             <Avatar size={40} user={me} />
           </button>
-          {menu && pos && createPortal(
-            <div className="drop acct" role="menu" style={{ top: pos.top, right: pos.right }}>
+          {showMenu && pos && createPortal(
+            <div className={'drop acct' + (closingMenu ? ' closing' : '')} role="menu" aria-hidden={closingMenu || undefined} style={{ top: pos.top, right: pos.right }}>
               <button className="acct-me" role="menuitem" onClick={() => { open(me.username); setMenu(false); }}>
                 <Avatar size={40} user={me} />
                 <span className="acct-who">

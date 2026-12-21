@@ -37,7 +37,6 @@ export function Thread({ c, open, me, back, close }) {
   const [pending, setPending] = useState(null); // photo or file waiting to be sent
   const [pick, setPick] = useState(null); // message whose emoji picker is open
   const [busy, setBusy] = useState(false);
-  const end = useRef(null);
   const stop = useRef(null);
   const hide = useRef(null);
   const lastSent = useRef(0);
@@ -57,7 +56,22 @@ export function Thread({ c, open, me, back, close }) {
       signal(false);
     };
   }, []);
-  useEffect(() => { end.current?.scrollIntoView({ block: 'nearest' }); }, [msgs, typing]);
+  // Keep the newest message in view by scrolling only the message list. (scrollIntoView also scrolled
+  // the whole page on phones, which pushed the chat's header off the top of the screen.)
+  const box = useRef(null);
+  const stick = useRef(true); // true while the list is at the bottom
+  const toEnd = () => { const b = box.current; if (b) b.scrollTop = b.scrollHeight; };
+  useEffect(toEnd, [msgs, typing]);
+  useEffect(() => {
+    const b = box.current;
+    if (!b) return undefined;
+    if (b.closest('.ch-page')) window.scrollTo(0, 0); // messages page: show the chat from its top
+    // photos load after the text: stay at the bottom while they grow the list
+    const grew = () => stick.current && toEnd();
+    b.addEventListener('load', grew, true);
+    return () => b.removeEventListener('load', grew, true);
+  }, []);
+  const onScroll = () => { const b = box.current; stick.current = b.scrollHeight - b.scrollTop - b.clientHeight < 80; };
   useSocket('connect', load); // catch up after a reconnect
   useSocket('message', (m) => {
     if (m.conn !== c._id) return;
@@ -126,7 +140,7 @@ export function Thread({ c, open, me, back, close }) {
         <button className="ch-callbtn" aria-label={`Video call ${c.user.name}`} title="Video call" onClick={() => call(true)}><CallIcon d={CAMERA} /></button>
         {close && <button className="ch-x" aria-label="Close messages" onClick={close}><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg></button>}
       </div>
-      <div className="ch-msgs" onClick={() => setPick(null)}>
+      <div className="ch-msgs" ref={box} onScroll={onScroll} onClick={() => setPick(null)}>
         {msgs.length === 0 && <p className="ch-empty">Say hello to {c.user.name.split(' ')[0]}!</p>}
         {msgs.map((m, i) => {
           const newDay = i === 0 || new Date(msgs[i - 1].createdAt).toDateString() !== new Date(m.createdAt).toDateString();
@@ -178,7 +192,6 @@ export function Thread({ c, open, me, back, close }) {
         })}
         {lastMine && <div className="ch-status">{lastMine.read ? 'Seen' : lastMine.delivered ? 'Delivered' : 'Sent'}</div>}
         {typing && <div className="ch-msg ch-dots" role="status" aria-label={`${c.user.name} is typing`}><i /><i /><i /></div>}
-        <div ref={end} />
       </div>
       {err && <p className="ch-err">{err}</p>}
       {pending && (

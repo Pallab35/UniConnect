@@ -1,8 +1,7 @@
 // Liquid Glass (iOS 27 style) helpers. Started once from main.jsx; the look itself is in liquid-glass.css.
 // 1. Lens: the glass bends what is behind it near its edges, like a real lens.
 //    Only Chrome and Edge can use an SVG filter as a backdrop filter, so other browsers keep plain frosted glass.
-// 2. Light: the bright edge of the glass follows the mouse or finger, like light moving over glass.
-// 3. Tab bar: on phones it shrinks while you scroll down and comes back when you scroll up, like iOS.
+// 2. Light: the bright edge of the glass follows the mouse, like light moving over glass.
 
 const NS = 'http://www.w3.org/2000/svg';
 
@@ -56,6 +55,9 @@ const GLASS = '.tabs, .top, .drop, .results, .pmenu-list, .ch-fab, .primary, .tb
 
 export function startLiquidGlass() {
   const root = document.documentElement;
+  // Phones and tablets skip the lens and the moving light: both redraw the blurred glass on every frame,
+  // which made animations stutter on Android. They keep the frosted glass and all the motion.
+  if (!window.matchMedia?.('(hover: hover) and (pointer: fine)').matches) return;
   if (lensWorks()) { addLenses(); root.classList.add('lg-lens'); }
 
   // the highlight follows the pointer over glass (one update per frame)
@@ -72,21 +74,6 @@ export function startLiquidGlass() {
       const r = el.getBoundingClientRect();
       el.style.setProperty('--lg-x', `${(((e.clientX - r.left) / r.width) * 100).toFixed(1)}%`);
       el.style.setProperty('--lg-y', `${(((e.clientY - r.top) / r.height) * 100).toFixed(1)}%`);
-    });
-  }, { passive: true });
-
-  // phone tab bar shrinks while scrolling down
-  let y = window.scrollY;
-  let ticking = false;
-  window.addEventListener('scroll', () => {
-    if (ticking) return;
-    ticking = true;
-    requestAnimationFrame(() => {
-      ticking = false;
-      const now = window.scrollY;
-      if (Math.abs(now - y) < 8) return;
-      root.classList.toggle('lg-mini', now > y && now > 80);
-      y = now;
     });
   }, { passive: true });
 }

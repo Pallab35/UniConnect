@@ -5,7 +5,7 @@
      A thin darker rim separates the glass from what is behind it, as in iOS 27.
    - HDR: on HDR screens the brightest part of the edge is a real HDR highlight, brighter than normal white.
    - Motion: the tab highlight stretches as it moves, glass grows when pressed, menus grow out of their
-     button, and the phone tab bar shrinks while you scroll down. */
+     button. */
 
 html[data-theme] {
   --lg-rim-hi: rgba(255, 255, 255, 0.95); /* edge where the light falls */
@@ -112,9 +112,6 @@ html[data-theme] :is(.tab, .tbtn, .avbtn, .ch-fab, .primary, .hf-tabs button, .s
   html[data-theme] .tabs { transform-origin: 50% 100%; transition: scale 0.55s var(--m-spring), translate 0.55s var(--m-spring); }
   /* pressing a tab makes the whole bar swell a little */
   html[data-theme] .tabs:has(.tab:active):not(#_) { scale: 1.03; }
-  /* scrolling down shrinks the tab bar out of the way, scrolling up brings it back */
-  html.lg-mini[data-theme] .tabs:not(#_) { scale: 0.84; translate: 0 10px; }
-  html.lg-mini[data-theme] .tabs .tab::after { opacity: 0.6; }
 }
 
 /* ---------- pop-ups: floating glass sheets on phones ---------- */
@@ -131,5 +128,31 @@ html[data-theme] :is(.tab, .tbtn, .avbtn, .ch-fab, .primary, .hf-tabs button, .s
 }
 @media (prefers-reduced-motion: reduce) {
   html[data-theme] :is(.tab, .tbtn, .avbtn, .ch-fab, .primary, .hf-tabs button, .seg button, .ch-send):active:not(#_) { scale: none; }
-  html.lg-mini[data-theme] .tabs:not(#_), html[data-theme] .tabs:has(.tab:active):not(#_) { scale: none; translate: none; }
+  html[data-theme] .tabs:has(.tab:active):not(#_) { scale: none; }
+}
+
+/* ---------- phones and tablets: smooth first ----------
+   Touch screens get the same look with less work per frame, so motion stays at full speed on Android:
+   - only transform, scale and opacity animate (no width, radius or filter changes while moving),
+   - no blur behind the tab bar, menus and sheets (blurring the page while it scrolls is what stuttered),
+   - no HDR light layer on the edges. */
+@media (hover: none), (pointer: coarse) {
+  html[data-theme] .tabs {
+    -webkit-backdrop-filter: none; backdrop-filter: none;
+    background-color: var(--i-glass-solid); will-change: transform;
+  }
+  html[data-theme] .tabs-pill { will-change: transform; }
+  html[data-theme] .tabs-pill.slide:not(#_) { transition: transform 0.42s var(--m-soft), opacity 0.2s ease; }
+  html[data-theme] .tab { will-change: auto; }
+  html[data-theme] .tab svg { transition: none; }
+  html[data-theme] .tab.active svg { transform: none; }
+  html[data-theme] :is(.drop, .drop.acct, .results, .pmenu-list.card, .ch-panel, dialog, .lf-dialog, .msearch) {
+    -webkit-backdrop-filter: none; backdrop-filter: none; background-color: var(--i-card);
+  }
+  html[data-theme] :is(.drop, .results, .pmenu-list, .ch-fab, .primary)::before, html[data-theme] .tabs::before { content: none; }
+  html[data-theme] :is(.drop, .results, .pmenu-list.card, dialog.lf-dialog) { box-shadow: var(--i-lift), 0 0 0 0.5px var(--lg-edge); }
+  html[data-theme] .tabs { box-shadow: 0 8px 24px rgba(0, 0, 0, 0.14), 0 0 0 0.5px var(--lg-edge), inset 0 1px 0 var(--lg-rim-lo); }
+  html[data-theme] dialog::backdrop { -webkit-backdrop-filter: none; backdrop-filter: none; }
+  /* pressed glass: quick and light */
+  html[data-theme] :is(.tab, .tbtn, .avbtn, .ch-fab, .primary, .hf-tabs button, .seg button, .ch-send):not(:disabled):active:not(#_) { filter: none; }
 }

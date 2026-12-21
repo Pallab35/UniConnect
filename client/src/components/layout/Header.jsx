@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useLayoutEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { Logo } from '../ui/Logo';
 import { Avatar } from '../ui/Avatar';
@@ -39,6 +39,21 @@ export function Header({ me, theme, setTheme, view, setView, setMenu, menu, unre
       document.removeEventListener('keydown', esc);
     };
   }, [menu, setMenu]);
+  // Phone tab bar: one highlight that glides from the old tab to the new one.
+  // It is measured from the active tab, so it fits any screen width.
+  const navRef = useRef(null);
+  const [pill, setPill] = useState({ on: false, slide: false, x: 0, y: 0, w: 0, h: 0 });
+  useLayoutEffect(() => {
+    const place = (slide) => {
+      const a = navRef.current?.querySelector('.tab.active');
+      if (!a) return setPill((p) => ({ ...p, on: false }));
+      setPill((p) => ({ on: true, slide: slide && p.on, x: a.offsetLeft, y: a.offsetTop, w: a.offsetWidth, h: a.offsetHeight }));
+    };
+    place(true);
+    const resize = () => place(false);
+    window.addEventListener('resize', resize);
+    return () => window.removeEventListener('resize', resize);
+  }, [view.t]);
   // short: the label under the icon in the phone tab bar
   const tab = (t, label, icon, short = label) => {
     const n = t === 'notes' ? unread : badges[t] || 0;
@@ -62,7 +77,12 @@ export function Header({ me, theme, setTheme, view, setView, setMenu, menu, unre
         <button className="logobtn" aria-label="Go to feed" onClick={() => go('feed')}>
           <Logo />
         </button>
-        <nav className="tabs">
+        <nav className="tabs" ref={navRef}>
+          <span
+            className={'tabs-pill' + (pill.on ? ' on' : '') + (pill.slide ? ' slide' : '')}
+            aria-hidden="true"
+            style={{ width: pill.w, height: pill.h, transform: `translate(${pill.x}px, ${pill.y}px)` }}
+          />
           {tab('feed', 'Home', ICON_PATHS.home)}
           {tab('events', 'Events', ICON_PATHS.cal)}
           {tab('lost', 'Lost & Found', ICON_PATHS.lost, 'Lost')}

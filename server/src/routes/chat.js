@@ -142,6 +142,26 @@ router.post('/:id/messages/:mid/react', accepted(async (req, res, c) => {
   res.json(d);
 }));
 
+// unsend: only the sender can take a message back. It stays as a "message unsent" line for both people,
+// with its text, file, shared post and reactions removed, and both screens update straight away.
+router.delete('/:id/messages/:mid', accepted(async (req, res, c) => {
+  if (!/^[a-f0-9]{24}$/i.test(req.params.mid)) return res.sendStatus(404);
+  const m = await Message.findOne({ _id: req.params.mid, conn: c._id });
+  if (!m) return res.sendStatus(404);
+  if (String(m.from) !== String(req.user._id)) return res.status(403).json({ error: 'You can only unsend your own messages' });
+  if (m.call) return res.status(400).json({ error: 'Call history cannot be unsent' });
+  if (!m.unsent) {
+    await Message.updateOne({ _id: m._id }, {
+      $set: { unsent: true, text: '', hasFile: false, reactions: [] },
+      $unset: { file: 1, data: 1, share: 1 },
+    });
+  }
+  const d = { conn: String(c._id), id: String(m._id) };
+  [c.from, c.to].forEach((u) => emit(u, 'unsend', d));
+  changed(c); // the chat list preview changes too
+  res.json({ ok: true, ...d });
+}));
+
 router.post('/:id/read', accepted(async (req, res, c) => {
   await Message.updateMany({ conn: c._id, from: { $ne: req.user._id }, read: false }, { read: true, delivered: true });
   emit(req.user._id, 'chat:changed');

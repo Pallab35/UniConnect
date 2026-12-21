@@ -180,6 +180,14 @@ export function Feed({ me, open, go }) {
   const drawn = shown.slice(0, upTo);
   const next = events && events[0];
 
+  // short names for the phone, where the five actions share one row
+  const SHORT = { "Lost & Found": "Lost", "Ask for help": "Help" };
+  const label = (t) => (
+    <>
+      <span className="hf-long">{t}</span>
+      {SHORT[t] && <span className="hf-short" aria-hidden="true">{SHORT[t]}</span>}
+    </>
+  );
   const quick = [
     ["Photo", PHOTO, null, PHOTO_ACCEPT],
     ["Video", VIDEO, null, VIDEO_ACCEPT],
@@ -247,14 +255,14 @@ export function Feed({ me, open, go }) {
           <div className="hf-quick">
             {quick.map(([t, d, to, accept]) =>
               to ? (
-                <button key={t} className="hf-chip" onClick={() => go(to)}>
+                <button key={t} className="hf-chip" aria-label={t} onClick={() => go(to)}>
                   <Ic d={d} size={16} />
-                  {t}
+                  {label(t)}
                 </button>
               ) : (
                 <label key={t} className="hf-chip">
                   <Ic d={d} size={16} />
-                  {t}
+                  {label(t)}
                   <input className="sr" type="file" accept={accept} aria-label={"Add " + t.toLowerCase()} onChange={pick} disabled={!!work} />
                 </label>
               )

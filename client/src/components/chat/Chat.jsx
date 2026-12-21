@@ -20,6 +20,7 @@ export const Face = ({ user, online, size = 44 }) => {
 };
 
 const preview = (m) =>
+  (m.unsent ? 'Message unsent' : '') ||
   (m.call ? (m.call.video ? '\u{1F3A5} ' : '\u{1F4DE} ') + m.text : '') ||
   m.text || (m.share ? '\u{1F517} Shared a post' : '') || (m.hasFile ? (m.file.type.startsWith('image/') ? '\u{1F4F7} Photo' : '\u{1F4CE} ' + m.file.name) : '');
 

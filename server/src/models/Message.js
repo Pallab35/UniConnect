@@ -17,6 +17,7 @@ const schema = new Schema({
     default: undefined,
   },
   call: { type: { video: Boolean, secs: Number, missed: Boolean }, default: undefined }, // a call log line in the chat
+  unsent: { type: Boolean, default: false }, // the sender took it back: its text, file and reactions are gone
 }, { timestamps: true });
 
 // indexes keep the common lists fast as the database grows

@@ -1,4 +1,4 @@
-// Connections and private chat: requests, messages, files, reactions, read receipts (src/routes/chat.js).
+// Connections and private chat: requests, messages, files, reactions, read receipts, unsend (src/routes/chat.js).
 const request = require('supertest');
 const app = require('../../src/app');
 const { useTestDb } = require('../setup/db');
@@ -130,6 +130,50 @@ describe('Chat API', () => {
       await request(app).delete(`/api/chat/${id}`).set(a.auth);
       expect(await Connection.countDocuments()).toBe(0);
       expect(await Message.countDocuments()).toBe(0);
+    });
+  });
+
+  describe('unsend', () => {
+    const unsend = (id, mid, who) => request(app).delete(`/api/chat/${id}/messages/${mid}`).set(who.auth);
+
+    test('the sender can unsend: text, file and reactions are removed for both people', async () => {
+      const { a, b, id } = await connected();
+      const m = await request(app).post(`/api/chat/${id}/messages`).set(a.auth).send({ text: 'oops', file: file('application/pdf', 10) });
+      await request(app).post(`/api/chat/${id}/messages/${m.body._id}/react`).set(b.auth).send({ emoji: '👍' });
+      const res = await unsend(id, m.body._id, a);
+      expect(res.status).toBe(200);
+      expect(res.body).toMatchObject({ ok: true, conn: id, id: m.body._id });
+      const saved = await Message.findById(m.body._id).select('+data');
+      expect(saved).toMatchObject({ unsent: true, text: '', hasFile: false });
+      expect(saved.data).toBeUndefined();
+      expect(saved.reactions).toHaveLength(0);
+      const seen = await request(app).get(`/api/chat/${id}/messages`).set(b.auth);
+      expect(seen.body[0]).toMatchObject({ unsent: true, text: '' });
+      expect((await request(app).get(`/api/chat/${id}/messages/${m.body._id}/file`).set(b.auth)).status).toBe(404);
+    });
+
+    test('only the sender can unsend (403), and strangers cannot even see it (404)', async () => {
+      const { a, b, id } = await connected();
+      const m = await request(app).post(`/api/chat/${id}/messages`).set(a.auth).send({ text: 'mine' });
+      expect((await unsend(id, m.body._id, b)).status).toBe(403);
+      const stranger = await makeUser();
+      expect((await unsend(id, m.body._id, stranger)).status).toBe(404);
+      expect((await Message.findById(m.body._id)).text).toBe('mine');
+    });
+
+    test('unknown or malformed message ids are 404, and unsending twice is fine', async () => {
+      const { a, id } = await connected();
+      expect((await unsend(id, '0123456789abcdef01234567', a)).status).toBe(404);
+      expect((await unsend(id, 'not-an-id', a)).status).toBe(404);
+      const m = await request(app).post(`/api/chat/${id}/messages`).set(a.auth).send({ text: 'twice' });
+      expect((await unsend(id, m.body._id, a)).status).toBe(200);
+      expect((await unsend(id, m.body._id, a)).status).toBe(200);
+    });
+
+    test('call history lines cannot be unsent (400)', async () => {
+      const { a, id } = await connected();
+      const call = await Message.create({ conn: id, from: a.id, text: 'Voice call', call: { video: false, secs: 5 } });
+      expect((await unsend(id, call._id, a)).status).toBe(400);
     });
   });
 });

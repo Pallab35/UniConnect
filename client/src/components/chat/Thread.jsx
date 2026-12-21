@@ -84,6 +84,9 @@ export function Thread({ c, open, me, back, close }) {
   useSocket('delivered', (d) => d.conn === c._id && markMine({ delivered: true }));
   useSocket('seen', (d) => d.conn === c._id && markMine({ delivered: true, read: true }));
   useSocket('reaction', (d) => d.conn === c._id && setMsgs((l) => l.map((m) => (m._id === d.id ? { ...m, reactions: d.reactions } : m))));
+  // the sender took a message back: keep its place, drop what it said
+  const gone = { unsent: true, text: '', hasFile: false, file: undefined, share: undefined, reactions: [] };
+  useSocket('unsend', (d) => d.conn === c._id && setMsgs((l) => l.map((m) => (m._id === d.id ? { ...m, ...gone } : m))));
   useSocket('typing', (d) => {
     if (d.id !== c._id) return;
     setTyping(d.on);
@@ -109,6 +112,22 @@ export function Thread({ c, open, me, back, close }) {
     setPick(null);
     api(`/chat/${c._id}/messages/${m._id}/react`, 'POST', { emoji }).catch((x) => setErr(x.message));
   };
+
+  const unsend = (m) => {
+    setPick(null);
+    const before = msgs;
+    setMsgs((l) => l.map((x) => (x._id === m._id ? { ...x, ...gone } : x)));
+    api(`/chat/${c._id}/messages/${m._id}`, 'DELETE').catch((x) => { setMsgs(before); setErr(x.message); });
+  };
+
+  // long-press a bubble (phones) or right-click it (desktop) to open its menu
+  const hold = useRef(null);
+  const menuFor = (m) => (m.unsent ? {} : {
+    onContextMenu: (e) => { e.preventDefault(); setPick(m._id); },
+    onTouchStart: () => { clearTimeout(hold.current); hold.current = setTimeout(() => setPick(m._id), 450); },
+    onTouchMove: () => clearTimeout(hold.current),
+    onTouchEnd: () => clearTimeout(hold.current),
+  });
 
   const send = async (e) => {
     e.preventDefault();
@@ -162,8 +181,12 @@ export function Thread({ c, open, me, back, close }) {
                       <span>{new Date(m.createdAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })} · Tap to call back</span>
                     </span>
                   </button>
+                ) : m.unsent ? (
+                <div className={'ch-msg unsent' + (mine ? ' me' : '')}>
+                  <span className="ch-cap">{mine ? 'You unsent a message' : `${c.user.name.split(' ')[0]} unsent a message`}</span>
+                </div>
                 ) : (
-                <div className={'ch-msg' + (mine ? ' me' : '') + (m.hasFile || m.share ? ' media' : '')}>
+                <div className={'ch-msg' + (mine ? ' me' : '') + (m.hasFile || m.share ? ' media' : '')} {...menuFor(m)}>
                   {m.share && <SharedPost s={m.share} close={close} />}
                   {m.hasFile && (m.file.type.startsWith('image/') ? <ChatImg conn={c._id} m={m} /> : <FileCard conn={c._id} m={m} />)}
                   {m.text && <span className="ch-cap">{m.text}</span>}
@@ -173,14 +196,16 @@ export function Thread({ c, open, me, back, close }) {
                   </small>
                 </div>
                 )}
-                <button type="button" className="ch-rbtn" aria-label="React to message" onClick={(e) => { e.stopPropagation(); setPick(pick === m._id ? null : m._id); }}>{'☺'}</button>
+                {!m.unsent && <button type="button" className="ch-rbtn" aria-label="Message options" title="React or unsend" onClick={(e) => { e.stopPropagation(); setPick(pick === m._id ? null : m._id); }}>{'☺'}</button>}
               </div>
               {pick === m._id && (
                 <div className="ch-picker" onClick={(e) => e.stopPropagation()}>
                   {EMOJIS.map((em) => <button key={em} type="button" onClick={() => react(m, em)}>{em}</button>)}
+                  {m.text && !m.call && <button type="button" className="ch-copy" onClick={() => { setPick(null); navigator.clipboard?.writeText(m.text).catch(() => {}); }}>Copy</button>}
+                  {mine && !m.call && <button type="button" className="ch-unsend" onClick={() => unsend(m)}>Unsend</button>}
                 </div>
               )}
-              {Object.keys(groups).length > 0 && (
+              {!m.unsent && Object.keys(groups).length > 0 && (
                 <div className="ch-reacts">
                   {Object.entries(groups).map(([em, by]) => (
                     <button key={em} type="button" className={by.includes(me._id) ? 'on' : ''} onClick={(e) => { e.stopPropagation(); react(m, em); }}>

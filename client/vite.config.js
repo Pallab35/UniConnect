@@ -1,10 +1,12 @@
-import { defineConfig } from 'vite'; import react from '@vitejs/plugin-react';
+import { defineConfig } from 'vite'; import react from '@vitejs/plugin-react'; import { readFileSync } from 'node:fs';
 
 // Node 22.4+ has its own experimental localStorage that hides the test browser's one: switch it off for tests
 const [major, minor] = process.versions.node.split('.').map(Number);
 const nodeStorageOff = major > 22 || (major === 22 && minor >= 4) ? ['--no-experimental-webstorage'] : [];
 export default defineConfig({
   plugins: [react()],
+  // the app version shown in the account menu: change "version" in package.json to raise it
+  define: { __APP_VERSION__: JSON.stringify(JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')).version) },
   server: { proxy: { '/api': 'http://localhost:5000' } },
   // ffmpeg starts its own worker file; pre-bundling would break the link to it
   optimizeDeps: { exclude: ['@ffmpeg/ffmpeg', '@ffmpeg/util'] },

@@ -3,7 +3,7 @@
 // signal) the cached copy is shown after 3 seconds instead, and offline too.
 // Built files (/assets/*, icons): cache first (their names change on every build).
 // API calls, photos from the API and live updates always go to the network.
-const CACHE = 'uniconnect-v3';
+const CACHE = 'uniconnect-v4';
 const SHELL = ['/', '/manifest.webmanifest', '/favicon.svg', '/icon-192.png', '/icon-512.png'];
 
 self.addEventListener('install', (e) => {

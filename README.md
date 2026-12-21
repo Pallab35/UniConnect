@@ -41,6 +41,9 @@ A social platform for university students (CSE 327 project). Students build a pr
 - Unread badges for each section
 - Push notifications (Web Push) for the installed app and desktop browsers: messages, activity and incoming calls arrive even when UniConnect is closed. An incoming call rings with Answer / Decline buttons (Android, Windows, Mac) and opens the call screen when tapped.
 
+**Install as an app**
+- **Download app** in the avatar menu installs UniConnect on phones and computers. Once installed, the menu shows the app version instead (`version` in `client/package.json`).
+
 **Roles, moderation and admin**
 - Three roles: **student** (everyone), **moderator** (review queue), **admin** (everything plus user stats and role invitations)
 - Admins invite a user to become a moderator or admin; the role changes only after the user accepts. Admins can also remove a role.

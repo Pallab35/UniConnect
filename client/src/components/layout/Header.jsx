@@ -6,6 +6,7 @@ import { ChatTab } from '../chat/ChatTab';
 import { forgetDevice } from '../../utils/push';
 import { Ic, ICON_PATHS } from '../ui/Icon';
 import { SearchBar } from '../search/SearchBar';
+import { InstallItem } from '../pwa/InstallItem';
 import { Copyright } from '../ui/Copyright';
 import { useExit } from '../../utils/exit';
 import { api } from '../../utils/api';
@@ -145,6 +146,7 @@ export function Header({ me, theme, setTheme, view, setView, setMenu, menu, unre
                   {me.role === 'admin' ? 'Admin panel' : 'Moderator panel'}
                 </button>
               )}
+              <InstallItem onPick={() => setMenu(false)} />
               <hr className="acct-line" />
               <button className="acct-item out" role="menuitem" onClick={async () => { await forgetDevice(); localStorage.removeItem('token'); window.location.reload(); }}>
                 <Ic d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9" size={18} />

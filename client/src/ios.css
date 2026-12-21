@@ -201,6 +201,9 @@ html[data-theme] :is(.acct-me, .acct-item, .pmenu-list button, .sr-row):not(:dis
 html[data-theme] :is(.acct-item, .pmenu-list button) svg { color: var(--i-label); filter: none; }
 html[data-theme] :is(.acct-item.out, .pmi.danger), html[data-theme] :is(.acct-item.out, .pmi.danger) svg { color: var(--i-red); }
 html[data-theme] :is(.acct-item.out, .pmi.danger):not(:disabled):hover { background: var(--i-fill); box-shadow: none; }
+/* "App installed" row: information only, not a button */
+html[data-theme] .acct-item.acct-app, html[data-theme] .acct-item.acct-app:not(:disabled):hover { background: transparent; cursor: default; }
+html[data-theme] .acct-ver { margin-left: auto; color: var(--i-label2); font-size: 13px; font-weight: 400; white-space: nowrap; }
 html[data-theme] .acct-line { border-top: 0.5px solid var(--i-sep); }
 html[data-theme] .sr-row.on { background: var(--i-fill); }
 

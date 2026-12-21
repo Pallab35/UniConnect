@@ -14,7 +14,7 @@ export const api = async (path, method = 'GET', body) => {
 
 // Uploads a ready (already compressed) video file as it is, not as JSON. Returns { id, size }.
 // onProgress(0..1) follows the upload, which can take a while on a slow connection.
-export const uploadVideo = (blob, onProgress = () => {}) =>
+export const uploadVideo = (blob, onProgress = () => {}, signal) =>
   new Promise((ok, no) => {
     const x = new XMLHttpRequest();
     x.open('POST', '/api/posts/videos');
@@ -28,6 +28,8 @@ export const uploadVideo = (blob, onProgress = () => {}) =>
       else no(new Error(d.error || 'The video could not be uploaded'));
     };
     x.onerror = () => no(new Error('The video could not be uploaded. Check your connection and try again.'));
+    x.onabort = () => no(Object.assign(new Error('Cancelled'), { cancelled: true }));
+    if (signal) signal.addEventListener('abort', () => x.abort(), { once: true });
     x.send(blob);
   });
 

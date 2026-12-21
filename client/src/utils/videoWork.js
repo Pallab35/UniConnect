@@ -5,7 +5,7 @@ import {
   Input, Output, Conversion, Quality, ALL_FORMATS, BlobSource, BufferTarget, Mp4OutputFormat, CanvasSink,
   getFirstEncodableVideoCodec, getFirstEncodableAudioCodec,
 } from 'mediabunny';
-import { VIDEO_MAX, PHOTO_MAX, planVideo, shrinkToFit, videoAction, fitQuality, maxVideoMinutes, posterFromPlayer } from './media';
+import { VIDEO_MAX, PHOTO_MAX, planVideo, shrinkToFit, videoAction, fitQuality, maxVideoMinutes, posterFromPlayer, cancelled } from './media';
 
 const CONTAINERS = { 'video/mp4': 'mp4', 'video/quicktime': 'mov', 'video/webm': 'webm', 'video/x-matroska': 'mkv' };
 
@@ -31,16 +31,44 @@ async function probe(file) {
 
 const mp4Out = () => new Output({ format: new Mp4OutputFormat({ fastStart: 'in-memory' }), target: new BufferTarget() });
 
-// Runs one conversion. Throws "fallback" if WebCodecs cannot do it here, so ffmpeg is used instead.
-async function run(input, video, audio, onProgress) {
+const fallback = (why) => Object.assign(new Error(why), { fallback: true });
+const STALL_MS = 45000; // no progress for this long: the video chip is stuck (seen with some graphics drivers)
+
+// Runs one conversion. Throws "fallback" if WebCodecs cannot do it here or gets stuck, so ffmpeg is
+// used instead. Stops at once when signal is aborted (Cancel).
+async function run(input, video, audio, onProgress, signal) {
   const output = mp4Out();
   const conv = await Conversion.init({ input, output, video, audio, showWarnings: false });
   const lost = conv.discardedTracks.filter((d) => d.reason !== 'discarded_by_user' && d.reason !== 'max_track_count_of_type_reached');
-  if (!conv.isValid || lost.length) throw Object.assign(new Error('fallback'), { fallback: true });
-  conv.onProgress = (p) => onProgress(Math.min(1, p));
-  await conv.execute();
+  if (!conv.isValid || lost.length) throw fallback('cannot convert here');
+  let last = Date.now();
+  // 100% only once the file is really finished (the last part, writing the file, comes after)
+  conv.onProgress = (p) => { last = Date.now(); onProgress(Math.min(0.99, p)); };
+  const done = conv.execute();
+  done.catch(() => {}); // a cancelled conversion rejects: handled below
+  let timer;
+  const watch = new Promise((_, no) => {
+    timer = setInterval(() => {
+      if (signal && signal.aborted) {
+        conv.cancel();
+        no(cancelled());
+      } else if (Date.now() - last > STALL_MS) {
+        conv.cancel();
+        no(fallback('stalled'));
+      }
+    }, 500);
+  });
+  try {
+    await Promise.race([done, watch]);
+  } finally {
+    clearInterval(timer);
+  }
   return new Blob([output.target.buffer], { type: 'video/mp4' });
 }
+
+// gives up on a step that does not answer (a preview picture is nice to have, never worth a hang)
+const within = (promise, ms, otherwise = null) =>
+  Promise.race([promise.catch(() => otherwise), new Promise((ok) => setTimeout(() => ok(otherwise), ms))]);
 
 // The first frame as a picture, shown before the video plays (and checked by the AI moderation).
 export async function posterOf(blob) {
@@ -62,14 +90,18 @@ export async function posterOf(blob) {
 }
 
 // Makes any video ready to post: { blob, type, width, height, duration, poster, note, before }.
-// onProgress(0..1, text) reports what is happening.
-export async function prepareVideo(file, onProgress = () => {}) {
+// onProgress(0..1, text) reports what is happening. signal (AbortSignal): Cancel stops the work.
+export async function prepareVideo(file, onProgress = () => {}, signal) {
+  const useFF = async () => {
+    if (signal && signal.aborted) throw cancelled();
+    return (await import('./ffmpegWork')).prepareVideoFF(file, onProgress, signal);
+  };
   let info;
   try {
     if (typeof VideoDecoder === 'undefined' || typeof VideoEncoder === 'undefined') throw new Error('no WebCodecs');
     info = await probe(file);
   } catch {
-    return (await import('./ffmpegWork')).prepareVideoFF(file, onProgress);
+    return useFF();
   }
   const { input, v, a, duration, width, height } = info;
   try {
@@ -80,15 +112,15 @@ export async function prepareVideo(file, onProgress = () => {}) {
       blob = file.type ? file : new Blob([file], { type: info.container === 'webm' ? 'video/webm' : 'video/mp4' });
     } else if (action === 'remux') {
       onProgress(0, 'Getting the video ready…');
-      blob = await run(input, {}, a ? {} : undefined, (p) => onProgress(p, 'Getting the video ready…'));
-      if (blob.size > VIDEO_MAX) throw Object.assign(new Error('fallback'), { fallback: true });
+      blob = await run(input, {}, a ? {} : undefined, (p) => onProgress(p, 'Getting the video ready…'), signal);
+      if (blob.size > VIDEO_MAX) throw fallback('too big');
     } else {
-      if (!info.canDecode || !info.audioOk) throw Object.assign(new Error('fallback'), { fallback: true });
+      if (!info.canDecode || !info.audioOk) throw fallback('cannot read');
       const plan = planVideo(duration, { hasAudio: !!a, sourceBytes: file.size });
       if (!plan) throw new Error(`This video is too long to fit in 7 MB. Please trim it to under ${maxVideoMinutes()} minutes.`);
       const vcodec = await getFirstEncodableVideoCodec(['avc', 'vp9', 'av1'], { width, height, bitrate: plan.video });
       const acodec = a ? await getFirstEncodableAudioCodec(['aac', 'opus'], { bitrate: plan.audio }) : null;
-      if (!vcodec || (a && !acodec)) throw Object.assign(new Error('fallback'), { fallback: true });
+      if (!vcodec || (a && !acodec)) throw fallback('cannot write');
       const label = file.size > VIDEO_MAX ? 'Making the video smaller…' : 'Converting the video…';
       let attempt = 0;
       // the phone's or computer's video chip honours the size asked for; if this one does not
@@ -103,6 +135,7 @@ export async function prepareVideo(file, onProgress = () => {}) {
           { codec: vcodec, quality: new Quality({ bitrate: p.video, bitrateMode: attempt > 1 ? 'constant' : 'variable' }), forceTranscode: true },
           a ? { codec: acodec, quality: new Quality({ bitrate: p.audio }), forceTranscode: true } : undefined,
           (x) => onProgress(x, text),
+          signal,
         );
       }, plan, VIDEO_MAX, 2).catch((x) => { throw x.ignored ? Object.assign(x, { fallback: true }) : x; });
       blob = r.blob;
@@ -111,11 +144,11 @@ export async function prepareVideo(file, onProgress = () => {}) {
       }
     }
     onProgress(1, 'Making a preview picture…');
-    const poster = (await posterOf(blob)) || (await posterFromPlayer(blob));
+    const poster = (await within(posterOf(blob), 15000)) || (await posterFromPlayer(blob));
     return { blob, type: blob.type || 'video/mp4', width, height, duration, poster, note, before: file.size, kept: action === 'keep' };
   } catch (e) {
     if (!e.fallback) throw e;
-    return (await import('./ffmpegWork')).prepareVideoFF(file, onProgress);
+    return useFF();
   } finally {
     input.dispose();
   }

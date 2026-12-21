@@ -77,6 +77,9 @@ export async function fitQuality(encode, max, { lo = 0.02, hi = 0.92, steps = 7 
   return { ...best, fits: true };
 }
 
+// thrown when the person presses Cancel while a file is being converted
+export const cancelled = () => Object.assign(new Error('Cancelled'), { cancelled: true });
+
 // ---------- videos: how many bits per second fit in 7 MB ----------
 
 export const MIN_VIDEO_BPS = 100_000; // below this a video is mostly smudges, so it is refused

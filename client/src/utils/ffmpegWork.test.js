@@ -1,5 +1,5 @@
 import { describe, test, expect } from 'vitest';
-import { parseInfo } from './ffmpegWork';
+import { parseInfo, timeDone } from './ffmpegWork';
 
 // what ffmpeg prints about a file, as read by the converter for rare formats
 const AVI = `Input #0, avi, from '/in1/old.avi':
@@ -21,5 +21,14 @@ describe('parseInfo(): length, size and sound from ffmpeg', () => {
 
   test('a file without a picture', () => {
     expect(parseInfo('  Duration: 00:00:03.00\n  Stream #0:0: Audio: aac, 44100 Hz')).toMatchObject({ hasVideo: false, hasAudio: true });
+  });
+});
+
+describe('timeDone(): progress from ffmpeg\'s own report', () => {
+  test('reads the time already converted', () => {
+    expect(timeDone('frame=  300 fps= 12 q=28.0 size=  1024kB time=00:01:02.50 bitrate=1342.2kbits/s speed=0.5x')).toBe(62.5);
+  });
+  test('other lines give nothing', () => {
+    expect(timeDone('Stream mapping:')).toBeNull();
   });
 });

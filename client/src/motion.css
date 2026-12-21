@@ -52,10 +52,11 @@ html[data-theme] .ch-fab { transition: background 0.2s, box-shadow 0.3s, scale 0
 html[data-theme] .ch-fab:not(:disabled):active { scale: 0.88; }
 
 /* ---------- menus, search results, pop-ups ---------- */
-/* menus open quickly from where they were tapped, like iOS context menus: a short fade and grow,
-   no bounce and no blur (a blur filter switches off the frosted glass while it runs) */
-html[data-theme] .drop { animation: m-menu 0.28s var(--m-out) backwards; transform-origin: top right; }
-html[data-theme] .results { animation: m-menu 0.24s var(--m-out) backwards; transform-origin: top center; }
+/* menus grow out of the button that opened them and settle with a spring bounce, like iOS menus.
+   No blur here: a blur filter switches off the frosted glass while it runs. */
+html[data-theme] .drop { animation: m-menu 0.55s var(--m-spring) backwards; transform-origin: top right; }
+html[data-theme] .drop > * { animation: m-fade 0.25s ease 0.06s backwards; }
+html[data-theme] .results { animation: m-menu 0.5s var(--m-spring) backwards; transform-origin: top center; }
 html[data-theme] .ch-panel { animation: m-pop 0.45s var(--m-soft) backwards; transform-origin: bottom right; }
 html[data-theme] .ch-picker { animation: m-pop 0.3s var(--m-soft) backwards; }
 html[data-theme] dialog[open] { animation: m-sheet 0.45s var(--m-soft) backwards; }
@@ -123,7 +124,7 @@ html[data-theme] :is(input, textarea, select):focus { box-shadow: 0 0 0 3px var(
 @keyframes m-fade { from { opacity: 0; } }
 @keyframes m-rise { from { opacity: 0; translate: 0 18px; scale: 0.97; } }
 @keyframes m-pop { from { opacity: 0; scale: 0.92; } }
-@keyframes m-menu { from { opacity: 0; scale: 0.94; translate: 0 -6px; } }
+@keyframes m-menu { 0% { opacity: 0; scale: 0.3; } 25% { opacity: 1; } }
 @keyframes m-drop { from { opacity: 0; translate: 0 -12px; scale: 0.96; } }
 @keyframes m-sheet { from { opacity: 0; translate: 0 24px; scale: 0.94; } }
 @keyframes m-bubble { from { scale: 0; } }

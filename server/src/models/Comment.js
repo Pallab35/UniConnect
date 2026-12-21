@@ -2,7 +2,7 @@ const m = require('mongoose');
 const { Schema, model } = m;
 const id = (ref) => ({ type: Schema.Types.ObjectId, ref });
 
-module.exports = model('Comment', new Schema({
+const schema = new Schema({
   post: id('Post'),
   author: id('User'),
   text: { type: String, required: true, maxlength: 500 },
@@ -22,4 +22,9 @@ module.exports = model('Comment', new Schema({
   aiPending: { type: Boolean, default: false }, // Gemini was busy: check again later
   parent: { ...id('Comment'), default: null }, // set on replies
   reactions: [{ _id: false, by: id('User'), emoji: { type: String, enum: ['👍', '❤️', '🙏', '😮'] } }],
-}, { timestamps: true }));
+}, { timestamps: true });
+
+// indexes keep the common lists fast as the database grows
+schema.index({ post: 1, createdAt: 1 }); // comments of a post, and comment counts
+
+module.exports = model('Comment', schema);

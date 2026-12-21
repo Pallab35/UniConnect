@@ -11,10 +11,17 @@ const PUB = 'name username hasAvatar avatarV';
 
 const PHOTO_ERR = 'Photo must be a JPEG, PNG or WebP under 1.5 MB';
 
-const sendPic = (Model, f, t) => async (req, res) => {
-  const d = await Model.findById(req.params.id).select(`+${f} ${t}`);
+// Photos are stored in MongoDB. A link with ?v= (avatars, covers) changes whenever the photo
+// changes, and post photos never change, so browsers may keep those for a year without asking again.
+// Everything else is kept a day and then re-checked with its ETag (a quick "304 Not Modified").
+const YEAR = 'public, max-age=31536000, immutable';
+const sendPic = (Model, f, t, forever = false) => async (req, res) => {
+  if (!/^[a-f0-9]{24}$/i.test(req.params.id)) return res.sendStatus(404);
+  const d = await Model.findById(req.params.id).select(`+${f} ${t}`).lean();
   if (!d || !d[f] || !d[f].length) return res.sendStatus(404);
-  res.set({ 'Content-Type': d[t], 'Cache-Control': 'public, max-age=86400' }).send(d[f]);
+  const raw = Buffer.isBuffer(d[f]) ? d[f] : d[f].buffer || d[f]; // lean() gives the raw BSON binary
+  const buf = Buffer.isBuffer(raw) ? raw : Buffer.from(raw.buffer, raw.byteOffset, raw.byteLength);
+  res.set({ 'Content-Type': d[t], 'Cache-Control': forever || req.query.v ? YEAR : 'public, max-age=86400' }).send(buf);
 };
 
 const notify = async (user, from, type, post, extra) => {
@@ -37,7 +44,7 @@ const notify = async (user, from, type, post, extra) => {
 
 const pop = (q) => q.populate('author', 'name username hasAvatar avatarV').populate({
   path: 'repostOf',
-  select: 'text hasImage image imageType author createdAt topics flagged',
+  select: 'text hasImage imageType author createdAt topics flagged', // never the photo bytes: the app loads /api/posts/:id/image
   populate: { path: 'author', select: 'name username hasAvatar avatarV' }
 });
 

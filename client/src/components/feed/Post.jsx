@@ -106,6 +106,8 @@ export function Post({ p, me, open, onDelete, showComments = false }) {
               className="pimg pclick"
               onClick={() => !showComments && setPop(true)}
               alt="Post photo"
+              loading="lazy"
+              decoding="async"
               src={`/api/posts/${original._id}/image`}
             />
           )}
@@ -118,6 +120,8 @@ export function Post({ p, me, open, onDelete, showComments = false }) {
               className="pimg pclick"
               onClick={() => !showComments && setPop(true)}
               alt="Post photo"
+              loading="lazy"
+              decoding="async"
               src={`/api/posts/${p._id}/image`}
             />
           )}

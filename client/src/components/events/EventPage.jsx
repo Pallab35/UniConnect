@@ -89,7 +89,7 @@ export function EventPage({ id, me, open, back }) {
       </button>
       <div className="card event">
         {e.hasImage && (
-          <img className="evimg" alt={`${e.title} photo`} src={`/api/events/${e._id}/image`} />
+          <img className="evimg" decoding="async" alt={`${e.title} photo`} src={`/api/events/${e._id}/image`} />
         )}
         <h2>{e.title}</h2>
         <div className="mute">

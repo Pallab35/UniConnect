@@ -12,6 +12,19 @@ export const api = async (path, method = 'GET', body) => {
   return d;
 };
 
+// index.html starts the first requests (/me and the home feed) while the app's code is still
+// downloading. early(path) uses that answer if it is still fresh, otherwise it asks again.
+export const early = (path) => {
+  const box = typeof window !== 'undefined' && window.__early;
+  const hit = box && box[path];
+  if (!hit) return api(path);
+  delete box[path];
+  if (Date.now() - hit.at > 30000) return api(path);
+  return hit.res
+    .then((r) => (r.ok ? r.json() : Promise.reject(new Error('retry'))))
+    .catch(() => api(path)); // anything odd: ask again the normal way, which reports errors properly
+};
+
 export const shrink = (file, w, h, crop) =>
   new Promise((ok, no) => {
     const img = new Image();

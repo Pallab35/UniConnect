@@ -105,8 +105,13 @@ router.get(
       username: req.params.username.toLowerCase(),
     }).select("-password -email");
     if (!u) return res.status(404).json({ error: "User not found" });
+    // ?summary=1 (home page side card): just the numbers, without loading every post
+    if (req.query.summary) {
+      const postCount = await Post.countDocuments({ author: u._id, ...require("../utils/helpers").shownTo(req.user._id) });
+      return res.json({ user: { _id: u._id, followers: u.followers, following: u.following }, postCount });
+    }
     const { withCounts, pop } = require("./posts");
-  
+
     const { shownTo, noHiddenOriginals } = require("../utils/helpers");
     // removed posts are hidden for everyone, the owner and staff included
     const posts = noHiddenOriginals(await pop(Post.find({ author: u._id, ...shownTo(req.user._id) }).sort("-createdAt")));

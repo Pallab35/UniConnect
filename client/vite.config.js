@@ -6,6 +6,19 @@ const nodeStorageOff = major > 22 || (major === 22 && minor >= 4) ? ['--no-exper
 export default defineConfig({
   plugins: [react()],
   server: { proxy: { '/api': 'http://localhost:5000' } },
+  build: {
+    target: 'es2020',
+    rollupOptions: {
+      output: {
+        // React and Socket.IO rarely change: keeping them in their own files means an app update
+        // only re-downloads our own code, and phones keep the rest from their cache
+        manualChunks: (id) =>
+          /node_modules[\\/](react|react-dom|scheduler)[\\/]/.test(id) ? 'react'
+          : /node_modules[\\/](socket\.io-client|engine\.io-client|socket\.io-parser|engine\.io-parser|@socket\.io|debug|ms|xmlhttprequest-ssl|ws)[\\/]/.test(id) ? 'socket'
+          : undefined
+      }
+    }
+  },
   // unit tests (npm test): run in a simulated browser (jsdom)
   test: {
     environment: 'jsdom',

@@ -2,7 +2,7 @@ const m = require('mongoose');
 const { Schema, model } = m;
 const id = (ref) => ({ type: Schema.Types.ObjectId, ref });
 
-module.exports = model('Event', new Schema({
+const schema = new Schema({
   title: { type: String, required: true, maxlength: 120 },
   description: { type: String, default: '', maxlength: 1000 },
   date: { type: Date, required: true },
@@ -13,4 +13,9 @@ module.exports = model('Event', new Schema({
   image: { type: Buffer, select: false },
   imageType: { type: String, default: '' },
   hasImage: { type: Boolean, default: false },
-}, { timestamps: true }));
+}, { timestamps: true });
+
+// indexes keep the common lists fast as the database grows
+schema.index({ date: 1 });
+
+module.exports = model('Event', schema);

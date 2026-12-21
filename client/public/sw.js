@@ -1,8 +1,9 @@
 // UniConnect service worker: makes the app installable and opens fast.
-// Pages: network first (fresh app), cached copy when offline.
+// Pages: network first (fresh app). If the server is slow (asleep on the free plan, or a weak
+// signal) the cached copy is shown after 3 seconds instead, and offline too.
 // Built files (/assets/*, icons): cache first (their names change on every build).
 // API calls, photos from the API and live updates always go to the network.
-const CACHE = 'uniconnect-v2';
+const CACHE = 'uniconnect-v3';
 const SHELL = ['/', '/manifest.webmanifest', '/favicon.svg', '/icon-192.png', '/icon-512.png'];
 
 self.addEventListener('install', (e) => {
@@ -22,13 +23,17 @@ self.addEventListener('fetch', (e) => {
   if (url.pathname.startsWith('/api') || url.pathname.startsWith('/socket.io') || url.pathname.startsWith('/uploads')) return;
 
   if (req.mode === 'navigate') {
+    const net = fetch(req).then((res) => {
+      if (res.ok) {
+        const copy = res.clone();
+        caches.open(CACHE).then((c) => c.put('/', copy));
+      }
+      return res;
+    });
+    const slow = new Promise((ok) => setTimeout(ok, 3000)).then(() => caches.match('/'));
     e.respondWith(
-      fetch(req)
-        .then((res) => {
-          const copy = res.clone();
-          caches.open(CACHE).then((c) => c.put('/', copy));
-          return res;
-        })
+      Promise.race([net.catch(() => caches.match('/')), slow.then((hit) => hit || net)])
+        .then((res) => res || net)
         .catch(() => caches.match('/'))
     );
     return;

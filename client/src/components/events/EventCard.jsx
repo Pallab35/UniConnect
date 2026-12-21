@@ -6,7 +6,7 @@ export function EventCard({ e, onOpen, onChange }) {
   return (
     <article className="card event">
       {e.hasImage && (
-        <img className="evimg" alt={`${e.title} photo`} src={`/api/events/${e._id}/image`} />
+        <img className="evimg" loading="lazy" decoding="async" alt={`${e.title} photo`} src={`/api/events/${e._id}/image`} />
       )}
       <div className="evrow">
         <div className="dbadge">

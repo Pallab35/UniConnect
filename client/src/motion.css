@@ -20,14 +20,14 @@ html[data-theme] {
 }
 
 /* ---------- pages and cards ---------- */
-/* each page fades in; its cards rise into place one after another */
-html[data-theme] .grid > * { animation: m-fade 0.35s ease backwards; }
-html[data-theme] .card { animation: m-rise 0.7s var(--m-soft) backwards; }
-html[data-theme] main > .card:nth-child(2), html[data-theme] .left > .card:nth-child(2) { animation-delay: 0.04s; }
-html[data-theme] main > .card:nth-child(3), html[data-theme] .left > .card:nth-child(3) { animation-delay: 0.08s; }
-html[data-theme] main > .card:nth-child(4) { animation-delay: 0.12s; }
-html[data-theme] main > .card:nth-child(5) { animation-delay: 0.16s; }
-html[data-theme] main > .card:nth-child(n + 6) { animation-delay: 0.2s; }
+/* each page fades in; its cards rise into place one after another.
+   Kept short so content is readable almost at once: the whole page is in place within half a second. */
+html[data-theme] .grid > * { animation: m-fade 0.2s ease backwards; }
+html[data-theme] .card { animation: m-rise 0.45s var(--m-soft) backwards; }
+html[data-theme] main > .card:nth-child(2), html[data-theme] .left > .card:nth-child(2) { animation-delay: 0.025s; }
+html[data-theme] main > .card:nth-child(3), html[data-theme] .left > .card:nth-child(3) { animation-delay: 0.05s; }
+html[data-theme] main > .card:nth-child(4) { animation-delay: 0.075s; }
+html[data-theme] main > .card:nth-child(n + 5) { animation-delay: 0.1s; }
 
 /* ---------- press feedback ---------- */
 /* pressing squeezes slightly; letting go springs back */
@@ -67,8 +67,8 @@ html[data-theme] .act.liked svg { animation: m-heart 0.55s var(--m-spring); }
 html[data-theme] .ch-msg { animation: m-bubble-in 0.5s var(--m-soft) backwards; transform-origin: bottom left; }
 html[data-theme] .ch-msg.me { transform-origin: bottom right; }
 html[data-theme] .tabs-pill.slide { transition: translate 0.5s var(--m-soft), transform 0.5s var(--m-soft), width 0.5s var(--m-soft), opacity 0.2s ease; }
-html[data-theme] .nt-row { animation: m-rise 0.6s var(--m-soft) backwards; }
-html[data-theme] img { animation: m-fade 0.4s ease backwards; }
+html[data-theme] .nt-row { animation: m-rise 0.45s var(--m-soft) backwards; }
+html[data-theme] img { animation: m-fade 0.25s ease backwards; }
 
 
 @keyframes m-fade { from { opacity: 0; } }

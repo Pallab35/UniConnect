@@ -1,7 +1,7 @@
 const { Schema, model } = require('mongoose');
 const id = (ref) => ({ type: Schema.Types.ObjectId, ref, required: true });
 
-module.exports = model('Message', new Schema({
+const schema = new Schema({
   conn: { ...id('Connection'), index: true },
   from: id('User'),
   text: { type: String, default: '', maxlength: 1000 },
@@ -12,4 +12,9 @@ module.exports = model('Message', new Schema({
   delivered: { type: Boolean, default: false },
   read: { type: Boolean, default: false },
   call: { type: { video: Boolean, secs: Number, missed: Boolean }, default: undefined }, // a call log line in the chat
-}, { timestamps: true }));
+}, { timestamps: true });
+
+// indexes keep the common lists fast as the database grows
+schema.index({ conn: 1, createdAt: -1 }); // newest messages of a chat
+
+module.exports = model('Message', schema);

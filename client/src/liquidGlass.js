@@ -42,7 +42,14 @@ const addLenses = () => {
 // Chrome and Edge on a computer or Android. Safari, Firefox and every iPhone browser use WebKit or Gecko, which cannot.
 const lensWorks = () => {
   const ua = navigator.userAgent;
-  return /Chrome\/|Edg\//.test(ua) && !/CriOS|EdgiOS|FxiOS|Firefox/.test(ua) && CSS.supports?.('backdrop-filter', 'url(#a)');
+  return /Chrome\/|Edg\//.test(ua) && !/CriOS|EdgiOS|FxiOS|Firefox/.test(ua) && CSS.supports?.('backdrop-filter', 'url(#a)') && strong();
+};
+
+// The lens is redrawn on every scroll frame, which low-end phones cannot keep up with.
+// They (and Data Saver) keep the plain frosted glass, which looks almost the same and scrolls smoothly.
+const strong = () => {
+  const n = navigator;
+  return !(n.connection && n.connection.saveData) && (n.deviceMemory || 8) >= 4 && (n.hardwareConcurrency || 8) >= 4;
 };
 
 const GLASS = '.tabs, .top, .drop, .results, .pmenu-list, .ch-fab, .primary, .tbtn, .avbtn';

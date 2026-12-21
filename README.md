@@ -106,6 +106,11 @@ The server also serves the built client, so the whole app runs on one address.
 - Start command: `npm start`
 - Environment variables: the same ones as `server/.env` (at least `MONGO_URI` and `JWT_SECRET`)
 - In MongoDB Atlas, allow access from `0.0.0.0/0`. For Google sign-in, add the live URL to the OAuth client's *Authorized JavaScript origins*.
+- Put the Atlas cluster in the same region as the Render service (for example both in Singapore). Every page asks the database several times, so a far-away database adds delay to everything.
+
+### Waking up (free plan)
+
+A free Render service goes to sleep after 15 minutes without visitors, and the next visit waits while it starts again (up to about a minute). To keep it awake, add a free uptime monitor (for example UptimeRobot) that opens `https://<your-app>.onrender.com/api/health` every 10 minutes. That route needs no login and does not touch the database. A paid instance never sleeps.
 
 ## Project structure
 
@@ -134,6 +139,7 @@ client/src
 All routes start with `/api` and, except login, registration and images, need an `Authorization: Bearer <token>` header.
 
 **Auth and current user**
+- `GET /health` (no login; for an uptime monitor)
 - `POST /auth/register` · `POST /auth/login` · `POST /auth/google` · `GET /auth/config`
 - `GET /me` · `POST /me/update` · `POST /me/avatar` · `POST /me/cover`
 

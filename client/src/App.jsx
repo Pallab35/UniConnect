@@ -1,24 +1,34 @@
-import { useState, useEffect } from 'react';
-import { api } from './utils/api';
-import { Auth } from './components/auth/Auth';
+import { useState, useEffect, lazy, Suspense } from 'react';
+import { api, early } from './utils/api';
 import { Feed } from './components/feed/Feed';
-import { Profile } from './components/profile/Profile';
-import { About } from './components/profile/About';
 import { SearchBar } from './components/search/SearchBar';
-import { Events } from './components/events/Events';
-import { EventPage } from './components/events/EventPage';
-import { Notifications } from './components/notifications/Notifications';
-import { Moderation } from './components/moderation/Moderation';
+import { About } from './components/profile/About';
 import { Header } from './components/layout/Header';
-import { SinglePost } from './components/feed/SinglePost';
-import { HelpPage } from './components/help/HelpPage';
-import { Chat } from './components/chat/Chat';
-import { LostFound } from './components/lostfound/LostFound';
-import { SkApp, SkAbout } from './components/ui/Skeleton';
+import { SkApp, SkAbout, SkPosts } from './components/ui/Skeleton';
 import { useLive, useMine } from './utils/live';
 import { Call } from './components/call/Call';
-import { PushToggle } from './components/notifications/PushToggle';
 import { syncPush, installed } from './utils/push';
+
+// Pages other than Home are downloaded the first time they are opened, so the app starts
+// with a smaller download. Each one shows the usual loading shapes for that moment.
+const loaders = [];
+const page = (load, name) => {
+  loaders.push(load);
+  return lazy(() => load().then((m) => ({ default: m[name] })));
+};
+// once the home page is up and the phone is idle, fetch the other pages quietly so opening them is instant
+const preloadPages = () => loaders.forEach((load) => load().catch(() => {}));
+const Auth = lazy(() => import('./components/auth/Auth').then((m) => ({ default: m.Auth })));
+const Profile = page(() => import('./components/profile/Profile'), 'Profile');
+const Events = page(() => import('./components/events/Events'), 'Events');
+const EventPage = page(() => import('./components/events/EventPage'), 'EventPage');
+const Notifications = page(() => import('./components/notifications/Notifications'), 'Notifications');
+const Moderation = page(() => import('./components/moderation/Moderation'), 'Moderation');
+const SinglePost = page(() => import('./components/feed/SinglePost'), 'SinglePost');
+const HelpPage = page(() => import('./components/help/HelpPage'), 'HelpPage');
+const Chat = page(() => import('./components/chat/Chat'), 'Chat');
+const LostFound = page(() => import('./components/lostfound/LostFound'), 'LostFound');
+const PushToggle = page(() => import('./components/notifications/PushToggle'), 'PushToggle');
 
 // Keeps the icon counts and my role fresh as things happen (mounted only when logged in).
 function LiveSync({ refresh, setMe }) {
@@ -43,7 +53,7 @@ export default function App() {
 
   useEffect(() => {
     localStorage.token
-      ? api('/me')
+      ? early('/me')
           .then(setMe)
           .catch(() => delete localStorage.token)
           .finally(() => setReady(true))
@@ -141,6 +151,13 @@ export default function App() {
     return () => navigator.serviceWorker?.removeEventListener('message', fromWorker);
   }, [me]);
 
+  useEffect(() => {
+    if (!me) return undefined;
+    const idle = window.requestIdleCallback || ((f) => setTimeout(f, 1500));
+    const t = setTimeout(() => idle(preloadPages), 2500);
+    return () => clearTimeout(t);
+  }, [me]);
+
   // installed app: offer notifications once, a few seconds after opening
   const [askPush, setAskPush] = useState(false);
   useEffect(() => {
@@ -150,7 +167,7 @@ export default function App() {
   }, [me]);
 
   if (!ready) return <SkApp />;
-  if (!me) return <Auth onAuth={setMe} />;
+  if (!me) return <Suspense fallback={<SkApp />}><Auth onAuth={setMe} /></Suspense>;
 
   const open = (username) => {
     setView({ t: 'profile', username });
@@ -160,7 +177,7 @@ export default function App() {
   return (
     <>
       <Call />
-      {askPush && <PushToggle compact onDone={() => { localStorage.pushAsked = '1'; setAskPush(false); }} />}
+      {askPush && <Suspense fallback={null}><PushToggle compact onDone={() => { localStorage.pushAsked = '1'; setAskPush(false); }} /></Suspense>}
       <LiveSync
         setMe={setMe}
         refresh={() => {
@@ -182,6 +199,7 @@ export default function App() {
         open={open}
       />
       <div className="grid" key={visit}>
+        <Suspense fallback={<main><SkPosts n={2} /></main>}>
         {view.t === 'mod' && me.role !== 'student' ? (
           <Moderation me={me} open={open} />
         ) : view.t === 'feed' ? (
@@ -230,6 +248,7 @@ export default function App() {
             </main>
           </>
         )}
+        </Suspense>
       </div>
     </>
   );

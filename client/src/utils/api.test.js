@@ -1,5 +1,5 @@
 import { describe, test, expect } from 'vitest';
-import { api, list } from './api';
+import { api, early, list } from './api';
 import { mockApi } from '../test/fetch';
 
 describe('api() helper', () => {
@@ -35,5 +35,31 @@ describe('list() helper', () => {
     expect(list('React, Node,, ')).toEqual(['React', 'Node']);
     expect(list('')).toEqual([]);
     expect(list(undefined)).toEqual([]);
+  });
+});
+
+describe('early() helper', () => {
+  const answer = (ok, body) => Promise.resolve({ ok, json: async () => body });
+
+  test('uses the answer index.html already started loading', async () => {
+    const fetch = mockApi(() => ({ body: 'from network' }));
+    window.__early = { '/me': { at: Date.now(), res: answer(true, { name: 'Ana' }) } };
+    expect(await early('/me')).toEqual({ name: 'Ana' });
+    expect(fetch).not.toHaveBeenCalled();
+    expect(window.__early['/me']).toBeUndefined(); // used once only
+  });
+
+  test('asks again when the early answer failed or is old', async () => {
+    const fetch = mockApi(() => ({ body: { fresh: true } }));
+    window.__early = { '/me': { at: Date.now(), res: answer(false, {}) }, '/posts/feed': { at: Date.now() - 60000, res: answer(true, []) } };
+    expect(await early('/me')).toEqual({ fresh: true });
+    expect(await early('/posts/feed')).toEqual({ fresh: true });
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
+  test('works like api() when nothing was started', async () => {
+    delete window.__early;
+    mockApi(() => ({ body: [1, 2] }));
+    expect(await early('/posts/feed')).toEqual([1, 2]);
   });
 });

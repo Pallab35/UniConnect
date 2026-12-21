@@ -3,6 +3,7 @@
 const express = require("express");
 const cors = require("cors");
 const cookieParser = require("cookie-parser");
+const compression = require("compression");
 const path = require("path");
 const { User, Post, Event } = require("./models");
 const authRoutes = require("./routes/auth");
@@ -19,7 +20,13 @@ const { auth, wrap, clean } = require("./middleware/auth");
 const { PUB, sendPic } = require("./utils/helpers");
 
 const app = express();
+app.disable("x-powered-by");
+// gzip/brotli every text response (pages, scripts, styles, JSON): about 4 times fewer bytes to download.
+// Photos are already compressed, so they are sent as they are.
+app.use(compression({ threshold: 1024 }));
 app.use(cors({ origin: true, credentials: true }));
+// tiny, no database: for an uptime monitor that keeps the free server awake (see README)
+app.get("/api/health", (req, res) => res.set("Cache-Control", "no-store").json({ ok: true }));
 app.use(express.json({ limit: "2mb" }));
 app.use(cookieParser());
 
@@ -136,11 +143,18 @@ const CLIENT = path.join(__dirname, "..", "..", "client", "dist");
 if (require("fs").existsSync(path.join(CLIENT, "index.html"))) {
   app.use(express.static(CLIENT, {
     index: false,
-    maxAge: "1h",
-    // the service worker and app manifest must always be fresh so app updates reach installed phones
-    setHeaders: (res, file) => /(sw\.js|manifest\.webmanifest)$/.test(file) && res.setHeader("Cache-Control", "no-cache"),
+    setHeaders: (res, file) => {
+      if (/[\\/]assets[\\/]/.test(file)) {
+        // built files have a fingerprint in their name, so they can be kept for a year
+        res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
+      } else {
+        // the page, service worker and app manifest are re-checked each time so updates reach phones quickly
+        res.setHeader("Cache-Control", /(sw\.js|manifest\.webmanifest|\.html)$/.test(file) ? "no-cache" : "public, max-age=86400");
+      }
+    },
   }));
-  app.get(/^\/(?!api\/|api$|uploads\/|socket\.io\/).*/, (req, res) => res.sendFile(path.join(CLIENT, "index.html")));
+  app.get(/^\/(?!api\/|api$|uploads\/|socket\.io\/).*/, (req, res) =>
+    res.set("Cache-Control", "no-cache").sendFile(path.join(CLIENT, "index.html")));
   console.log("Serving the client from client/dist");
 }
 

@@ -6,22 +6,30 @@ const { pic, PUB, PHOTO_ERR, notify, pop, sendPic, shownTo, noHiddenOriginals } 
 const { screen } = require('../utils/screen');
 const { rank } = require('../utils/rank');
 
+// Adds commentCount, repostCount and "reposted" to each post. Two database queries for the
+// whole list (it used to be two queries per post, so a feed of 50 posts made 100 queries).
 const withCounts = async (list, meId) => {
   const single = !Array.isArray(list);
-  const arr = single ? [list] : list;
-  const out = await Promise.all(arr.map(async (p) => {
-    const o = p.toObject();
+  const arr = (single ? [list] : list).map((p) => (p.toObject ? p.toObject() : p));
+  const originalOf = (o) => (o.repostOf && typeof o.repostOf === 'object' ? o.repostOf._id : o._id);
+  const [comments, reposts] = arr.length ? await Promise.all([
+    Comment.aggregate([{ $match: { post: { $in: arr.map((o) => o._id) }, flagged: { $ne: true } } }, { $group: { _id: '$post', n: { $sum: 1 } } }]),
+    Post.aggregate([{ $match: { repostOf: { $in: arr.map(originalOf) } } }, { $group: { _id: '$repostOf', n: { $sum: 1 } } }]),
+  ]) : [[], []];
+  const count = (rows) => new Map(rows.map((r) => [String(r._id), r.n]));
+  const commentsBy = count(comments);
+  const repostsBy = count(reposts);
+  const out = arr.map((o) => {
     const isRepost = o.repostOf && typeof o.repostOf === 'object';
-    const originalId = isRepost ? o.repostOf._id : o._id;
     const originalRepostedBy = isRepost ? (o.repostOf.repostedBy || []) : (o.repostedBy || []);
     const reposted = isRepost ? String(o.author) === String(meId) : originalRepostedBy.some((b) => String(b) === String(meId));
     return {
       ...o,
-      commentCount: await Comment.countDocuments({ post: o._id, flagged: { $ne: true } }),
-      repostCount: await Post.countDocuments({ repostOf: originalId }),
+      commentCount: commentsBy.get(String(o._id)) || 0,
+      repostCount: repostsBy.get(String(originalOf(o))) || 0,
       reposted
     };
-  }));
+  });
   return single ? out[0] : out;
 };
 
@@ -31,9 +39,9 @@ router.get('/feed', auth, wrap(async (req, res) => {
   const visible = shownTo(me._id); // you still see your own posts held by the AI check, but not removed ones
   const since = new Date(Date.now() - 14 * 864e5);
   const [network, discover, liked] = await Promise.all([
-    pop(Post.find({ ...visible, author: { $in: follow } }).sort('-createdAt').limit(100)),
-    pop(Post.find({ flagged: { $ne: true }, author: { $nin: follow }, createdAt: { $gte: since } }).sort('-createdAt').limit(100)),
-    Post.find({ likes: me._id }).sort('-updatedAt').limit(40).select('topics')
+    pop(Post.find({ ...visible, author: { $in: follow } }).select('-reports').sort('-createdAt').limit(100)).lean(),
+    pop(Post.find({ flagged: { $ne: true }, author: { $nin: follow }, createdAt: { $gte: since } }).select('-reports').sort('-createdAt').limit(100)).lean(),
+    Post.find({ likes: me._id }).sort('-updatedAt').limit(40).select('topics').lean()
   ]);
   const ranked = rank(noHiddenOriginals([...network, ...discover]), me, liked);
   const out = await withCounts(ranked.map((r) => r.p), me._id);
@@ -61,7 +69,7 @@ router.get('/:id', auth, wrap(async (req, res) => {
   res.json(await withCounts(p, req.user._id));
 }));
 
-router.get('/:id/image', sendPic(Post, 'image', 'imageType'));
+router.get('/:id/image', sendPic(Post, 'image', 'imageType', true)); // a post's photo never changes
 
 router.delete('/:id', auth, wrap(async (req, res) => {
   const p = await Post.findById(req.params.id);

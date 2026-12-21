@@ -2,7 +2,7 @@ const m = require('mongoose');
 const { Schema, model } = m;
 const id = (ref) => ({ type: Schema.Types.ObjectId, ref });
 
-module.exports = model('Post', new Schema({
+const schema = new Schema({
   author: id('User'),
   text: { type: String, default: '', maxlength: 1000 },
   image: { type: Buffer, select: false },
@@ -26,4 +26,12 @@ module.exports = model('Post', new Schema({
   topics: { type: [String], default: [] }, // Gemini topic tags, used by feed ranking
   repostOf: id('Post'),
   repostedBy: [id('User')],
-}, { timestamps: true }));
+}, { timestamps: true });
+
+// indexes keep the common lists fast as the database grows
+schema.index({ author: 1, createdAt: -1 }); // profile and home feed
+schema.index({ createdAt: -1 }); // newest posts (discover, badges)
+schema.index({ repostOf: 1 }); // repost counts
+schema.index({ likes: 1 }); // posts I liked (feed ranking)
+
+module.exports = model('Post', schema);

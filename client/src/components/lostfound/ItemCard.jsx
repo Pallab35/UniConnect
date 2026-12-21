@@ -33,7 +33,7 @@ export function ItemCard({ item: i, open, reload, onView, detail }) {
       onClick={(e) => !detail && !e.target.closest('button, form, textarea') && onView()}
     >
       <div className="lf-photo">
-        {i.hasImage ? <img alt={i.title} src={`/api/lostfound/${i._id}/image`} /> : <span className="mute">No photo</span>}
+        {i.hasImage ? <img alt={i.title} loading="lazy" decoding="async" src={`/api/lostfound/${i._id}/image`} /> : <span className="mute">No photo</span>}
         <span className={'lf-badge ' + i.type}>{found ? 'Found' : 'Lost'}</span>
         {i.match > 0 && <span className="lf-badge score">{i.match}% match</span>}
       </div>

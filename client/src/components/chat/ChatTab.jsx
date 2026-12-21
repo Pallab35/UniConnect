@@ -1,9 +1,12 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, lazy, Suspense } from 'react';
 import { createPortal } from 'react-dom';
 import { Ic, ICON_PATHS } from '../ui/Icon';
 import { useChats } from './socket';
-import { Chat } from './Chat';
 import './chat.css';
+import './chat2.css'; // chat styles stay in the main stylesheet, in their usual order
+
+// the chat window's code is downloaded the first time it opens
+const Chat = lazy(() => import('./Chat').then((m) => ({ default: m.Chat })));
 
 // Floating Messenger-style button with a chat window. It is drawn straight
 // onto the page, so it stays in the corner on every screen.
@@ -22,7 +25,9 @@ export function ChatTab({ me, open }) {
     <>
       {show && (
         <div className="ch-panel" role="dialog" aria-label="Messages">
-          <Chat me={me} close={() => setShow(false)} open={(u) => { setShow(false); open(u); }} />
+          <Suspense fallback={null}>
+            <Chat me={me} close={() => setShow(false)} open={(u) => { setShow(false); open(u); }} />
+          </Suspense>
         </div>
       )}
       <button className={'ch-fab' + (show ? ' on' : '')} aria-label={n ? `Messages, ${n} new` : 'Messages'} onClick={() => setShow(!show)}>

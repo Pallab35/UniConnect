@@ -11,4 +11,7 @@
 <link rel="icon" type="image/svg+xml" href="/favicon.svg"/>
 <link rel="apple-touch-icon" href="/apple-touch-icon.png"/>
 </head>
-<body><div id="root"></div><script type="module" src="/src/main.jsx"></script></body></html>
+<body><div id="root"></div>
+<script>/* start loading your account and home feed while the app itself downloads (used by early() in utils/api.js) */
+try{var t=localStorage.token;if(t&&!location.search){var h={headers:{Authorization:'Bearer '+t}},a=Date.now(),g=function(u){var r=fetch('/api'+u,h);r.catch(function(){});return{at:a,res:r}};window.__early={'/me':g('/me'),'/posts/feed':g('/posts/feed')}}}catch(e){}</script>
+<script type="module" src="/src/main.jsx"></script></body></html>

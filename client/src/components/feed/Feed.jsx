@@ -1,10 +1,10 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Avatar } from "../ui/Avatar";
 import { Ic, ICON_PATHS } from "../ui/Icon";
 import { Post } from "./Post";
 import { SkPosts, SkRows } from "../ui/Skeleton";
 import { SearchBar } from "../search/SearchBar";
-import { api, shrink } from "../../utils/api";
+import { api, early, shrink } from "../../utils/api";
 import { useLive } from "../../utils/live";
 
 const PHOTO = "M4 8h3l2-3h6l2 3h3v11H4zM12 16.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z";
@@ -16,6 +16,8 @@ const TABS = [
   ["popular", "Popular"],
   ["photos", "Photos"]
 ];
+
+const PAGE = 10; // posts drawn per step
 
 const MONTH = (d) => new Date(d).toLocaleString(undefined, { month: "short" }).toUpperCase();
 const daysTo = (d) => Math.max(0, Math.round((new Date(d).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / 864e5));
@@ -33,8 +35,18 @@ export function Feed({ me, open, go }) {
   const [help, setHelp] = useState(null);
   const [followed, setFollowed] = useState({});
   const [fresh, setFresh] = useState(0); // new posts by others since the feed loaded
+  // draw the first posts at once and the rest as you scroll near them, so the page appears sooner
+  const [upTo, setUpTo] = useState(() => (typeof IntersectionObserver === "undefined" ? Infinity : PAGE));
+  const moreRef = useRef(null);
+  useEffect(() => {
+    const el = moreRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") return undefined;
+    const io = new IntersectionObserver((e) => e[0].isIntersecting && setUpTo((n) => n + PAGE), { rootMargin: "1200px 0px" });
+    io.observe(el);
+    return () => io.disconnect();
+  });
 
-  const loadFeed = () => api("/posts/feed").then((l) => { setPosts(l); setFresh(0); }).catch(() => setPosts((p) => p || false));
+  const loadFeed = (first) => (first ? early : api)("/posts/feed").then((l) => { setPosts(l); setFresh(0); }).catch(() => setPosts((p) => p || false));
   useLive((d) => d.area === "posts" && d.path === "posts" && d.method === "POST" && d.by !== me._id, (_, all) => setFresh((n) => n + all.length));
   useLive((d) => d.area === "posts" && d.method === "DELETE" && d.id, (_, all) => {
     const gone = new Set(all.map((d) => d.id));
@@ -44,8 +56,8 @@ export function Feed({ me, open, go }) {
   useLive((d) => d.area === "help", () => api("/help").then((d) => setHelp((d.items || []).filter((r) => !r.accepted).slice(0, 3))).catch(() => {}));
 
   useEffect(() => {
-    loadFeed();
-    api("/users/" + me.username).then((d) => setStats({ posts: d.posts.length, followers: d.user.followers.length, following: d.user.following.length })).catch(() => {});
+    loadFeed(true);
+    api("/users/" + me.username + "?summary=1").then((d) => setStats({ posts: d.postCount, followers: d.user.followers.length, following: d.user.following.length })).catch(() => {});
     api("/events").then((l) => setEvents(l.slice(0, 3))).catch(() => setEvents([]));
     api("/users/suggestions").then(setPeople).catch(() => setPeople([]));
     api("/help").then((d) => setHelp((d.items || []).filter((r) => !r.accepted).slice(0, 3))).catch(() => setHelp([]));
@@ -93,6 +105,7 @@ export function Feed({ me, open, go }) {
     tab === "following" ? mineOrFollowed(p) : tab === "photos" ? p.hasImage || p.repostOf?.hasImage : true
   );
   const shown = tab === "popular" ? [...list].sort((a, b) => hot(b) - hot(a)) : list;
+  const drawn = shown.slice(0, upTo);
   const next = events && events[0];
 
   const quick = [
@@ -204,9 +217,10 @@ export function Feed({ me, open, go }) {
             <span className="mute">Share the first post or follow someone from People you may know.</span>
           </div>
         )}
-        {shown.map((p) => (
+        {drawn.map((p) => (
           <Post key={p._id} p={p} me={me} open={open} onDelete={(id) => setPosts((l) => l.filter((x) => x._id !== id))} />
         ))}
+        {drawn.length < shown.length && <div ref={moreRef} style={{ height: 1 }} aria-hidden="true" />}
       </main>
 
       <aside className="right hf-right">

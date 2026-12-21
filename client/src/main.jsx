@@ -1,6 +1,7 @@
 import { createRoot } from 'react-dom/client'; import App from './App.jsx'; import './styles.css';
 import './glass.css'; // Liquid Glass look, loaded after styles.css
-import './responsive.css'; // phone and tablet layout, loaded last
+import './responsive.css'; // phone and tablet layout
+import './motion.css'; // iOS-style spring motion and HDR glow, loaded after everything else
 import { InstallPrompt } from './components/pwa/InstallPrompt';
 // Stop two-finger pinch zoom on phones (iOS Safari ignores user-scalable=no, so block the gesture too)
 const noPinch = (e) => e.preventDefault();

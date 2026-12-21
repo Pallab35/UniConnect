@@ -1,0 +1,137 @@
+/* iOS-style motion and HDR glow, loaded last.
+   - Spring motion: things grow in, settle with a small bounce, and squeeze a little when pressed.
+   - Glass: menus, pop-ups and the chat panel blur what is behind them and have a bright top edge.
+   - HDR glow: on wide-colour and HDR screens the blue, red and green get brighter and glow softly.
+     Plain screens keep the normal colours with a lighter glow.
+   It only uses opacity, filter and the scale/translate properties (never transform), so it never
+   fights the layout rules in responsive.css. To switch it off, remove the motion.css import in main.jsx. */
+
+html[data-theme] {
+  --m-spring: cubic-bezier(0.34, 1.56, 0.64, 1); /* bouncy */
+  --m-soft: cubic-bezier(0.25, 1.2, 0.5, 1); /* gentle */
+  --m-out: cubic-bezier(0.22, 1, 0.36, 1); /* quick start, slow finish */
+  --m-accent: var(--g-accent);
+  --m-red: #ff3b5c;
+  --m-green: #31c75a;
+  --m-glow: rgba(47, 97, 232, 0.35);
+  --m-glow-red: rgba(255, 59, 92, 0.35);
+  --m-rim: rgba(255, 255, 255, 0.9);
+}
+html[data-theme='dark'] { --m-glow: rgba(91, 140, 255, 0.45); --m-rim: rgba(255, 255, 255, 0.28); }
+
+/* real spring curves where the browser supports them */
+@supports (transition-timing-function: linear(0, 1)) {
+  html[data-theme] {
+    --m-spring: linear(0, 0.116, 0.36, 0.618, 0.829, 0.973, 1.052, 1.081, 1.08, 1.062, 1.04, 1.021, 1.006, 0.998,
+      0.994, 0.993, 0.994, 0.996, 0.998, 0.999, 1, 1, 1.001, 1.001, 1);
+    --m-soft: linear(0, 0.095, 0.291, 0.498, 0.676, 0.81, 0.903, 0.961, 0.993, 1.009, 1.015, 1.015, 1.012, 1.009,
+      1.006, 1.004, 1.002, 1.001, 1);
+  }
+}
+
+/* ---------- pages and cards ---------- */
+/* each page fades in; its cards rise into place one after another */
+html[data-theme] .grid > * { animation: m-fade 0.35s ease backwards; }
+html[data-theme] .card { animation: m-rise 0.7s var(--m-soft) backwards; }
+html[data-theme] main > .card:nth-child(2), html[data-theme] .left > .card:nth-child(2) { animation-delay: 0.04s; }
+html[data-theme] main > .card:nth-child(3), html[data-theme] .left > .card:nth-child(3) { animation-delay: 0.08s; }
+html[data-theme] main > .card:nth-child(4) { animation-delay: 0.12s; }
+html[data-theme] main > .card:nth-child(5) { animation-delay: 0.16s; }
+html[data-theme] main > .card:nth-child(n + 6) { animation-delay: 0.2s; }
+
+/* ---------- press feedback ---------- */
+/* pressing squeezes slightly; letting go springs back */
+html[data-theme] :is(button, .pclick, .lf-item, .ch-item, .sug) {
+  transition: background 0.2s, background-color 0.2s, border-color 0.2s, color 0.25s, box-shadow 0.3s, opacity 0.2s,
+    scale 0.5s var(--m-spring);
+}
+html[data-theme] button:not(:disabled):active { scale: 0.95; transition-duration: 0.2s, 0.2s, 0.2s, 0.25s, 0.3s, 0.2s, 0.08s; }
+html[data-theme] :is(.pclick, .lf-item, .ch-item, .sug):active { scale: 0.985; transition-duration: 0.2s, 0.2s, 0.2s, 0.25s, 0.3s, 0.2s, 0.1s; }
+html[data-theme] .tab:not(:disabled):active { scale: 0.9; }
+html[data-theme] .ch-fab { transition: background 0.2s, box-shadow 0.3s, scale 0.5s var(--m-spring); }
+html[data-theme] .ch-fab:not(:disabled):active { scale: 0.88; }
+
+/* ---------- menus, search results, pop-ups ---------- */
+html[data-theme] .drop { animation: m-pop 0.5s var(--m-soft) backwards; }
+html[data-theme] .results { animation: m-pop 0.45s var(--m-soft) backwards; transform-origin: top center; }
+html[data-theme] .ch-panel { animation: m-pop 0.55s var(--m-soft) backwards; transform-origin: bottom right; }
+html[data-theme] .ch-picker { animation: m-pop 0.35s var(--m-spring) backwards; }
+html[data-theme] dialog[open] { animation: m-sheet 0.55s var(--m-soft) backwards; }
+html[data-theme] dialog[open]::backdrop { animation: m-fade 0.3s ease backwards; }
+html[data-theme] .msearch-wrap { animation: m-fade 0.25s ease backwards; }
+html[data-theme] .msearch-wrap > * { animation: m-drop 0.5s var(--m-soft) backwards; }
+
+/* frosted glass with a bright top edge on floating pieces */
+html[data-theme] :is(.drop, .results, dialog, .ch-panel) {
+  -webkit-backdrop-filter: blur(30px) saturate(180%); backdrop-filter: blur(30px) saturate(180%);
+  box-shadow: 0 20px 50px rgba(20, 30, 80, 0.22), 0 2px 6px rgba(20, 30, 80, 0.08), inset 0 1px 0 var(--m-rim), inset 0 0 0 0.5px var(--g-line);
+}
+html[data-theme='dark'] :is(.drop, .results, dialog, .ch-panel) {
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55), inset 0 1px 0 var(--m-rim), inset 0 0 0 0.5px var(--g-line);
+}
+
+/* menus open from the top bar, whose own blur hides the page from theirs, so they are nearly solid */
+html[data-theme] :is(.drop.acct, .drop, .results) { background-color: rgba(255, 255, 255, 0.95); }
+html[data-theme='dark'] :is(.drop.acct, .drop, .results) { background-color: rgba(28, 32, 48, 0.96); }
+
+/* ---------- small moments ---------- */
+html[data-theme] .badge { animation: m-bubble 0.6s var(--m-spring) backwards; }
+html[data-theme] .act.liked svg { animation: m-heart 0.55s var(--m-spring); }
+html[data-theme] .ch-msg { animation: m-bubble-in 0.5s var(--m-soft) backwards; transform-origin: bottom left; }
+html[data-theme] .ch-msg.me { transform-origin: bottom right; }
+html[data-theme] .tabs-pill.slide { transition: translate 0.5s var(--m-soft), transform 0.5s var(--m-soft), width 0.5s var(--m-soft), opacity 0.2s ease; }
+html[data-theme] .nt-row { animation: m-rise 0.6s var(--m-soft) backwards; }
+html[data-theme] img { animation: m-fade 0.4s ease backwards; }
+
+/* ---------- glow ---------- */
+html[data-theme] .primary { box-shadow: 0 4px 16px var(--m-glow), inset 0 1px 0 rgba(255, 255, 255, 0.4); }
+html[data-theme] .primary:hover { box-shadow: 0 6px 22px var(--m-glow), inset 0 1px 0 rgba(255, 255, 255, 0.45); }
+html[data-theme] .tabs-pill { box-shadow: inset 0 0 0 1px var(--m-accent), 0 0 14px var(--m-glow); }
+html[data-theme] .badge { background: var(--m-red); box-shadow: 0 0 0 2px var(--g-bg2), 0 0 10px var(--m-glow-red); }
+html[data-theme] .act.liked { color: var(--m-red); }
+html[data-theme] .act.liked svg { filter: drop-shadow(0 0 4px var(--m-glow-red)); }
+html[data-theme] .ch-dot { background: var(--m-green); box-shadow: 0 0 6px rgba(49, 199, 90, 0.55); }
+html[data-theme] :is(input, textarea, select):focus { box-shadow: 0 0 0 3px var(--g-tint), 0 0 16px var(--m-glow); }
+
+/* wide-colour screens (iPhone, Mac, most new phones): richer Display P3 colours */
+@media (color-gamut: p3) {
+  html[data-theme] {
+    --m-accent: color(display-p3 0.2 0.42 1);
+    --m-red: color(display-p3 1 0.2 0.33);
+    --m-green: color(display-p3 0.2 0.85 0.35);
+  }
+  html[data-theme] .primary, html[data-theme] .ch-head, html[data-theme] .ch-msg.me,
+  html[data-theme] :is(.ch-fab, .ch-send, .ch-btn:not(.alt), .ch-count) { background-color: var(--m-accent); }
+}
+
+/* HDR screens: brighter highlights and a stronger, softer glow */
+@media (dynamic-range: high) {
+  html[data-theme] {
+    --m-glow: color(display-p3 0.25 0.5 1 / 0.6);
+    --m-glow-red: color(display-p3 1 0.2 0.35 / 0.6);
+    --m-rim: rgba(255, 255, 255, 1);
+    dynamic-range-limit: no-limit; /* let HDR photos in posts use the full brightness */
+  }
+  html[data-theme='dark'] { --m-glow: color(display-p3 0.35 0.58 1 / 0.7); --m-rim: rgba(255, 255, 255, 0.4); }
+  html[data-theme] .primary { box-shadow: 0 0 0 0.5px color(display-p3 0.5 0.7 1 / 0.6), 0 6px 22px var(--m-glow), 0 0 40px color(display-p3 0.25 0.5 1 / 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.6); }
+  html[data-theme] .ch-fab { box-shadow: 0 8px 28px var(--m-glow), 0 0 48px color(display-p3 0.3 0.5 1 / 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.5); }
+  html[data-theme] .tabs-pill { box-shadow: inset 0 0 0 1px var(--m-accent), 0 0 22px var(--m-glow); }
+  html[data-theme] .badge { box-shadow: 0 0 0 2px var(--g-bg2), 0 0 14px var(--m-glow-red); }
+  html[data-theme] .act.liked svg { filter: drop-shadow(0 0 6px var(--m-glow-red)); }
+  html[data-theme='dark'] .card { box-shadow: var(--g-shadow), inset 0 1px 0 var(--m-rim); }
+}
+
+@keyframes m-fade { from { opacity: 0; } }
+@keyframes m-rise { from { opacity: 0; translate: 0 18px; scale: 0.97; filter: blur(4px); } }
+@keyframes m-pop { from { opacity: 0; scale: 0.9; filter: blur(6px); } }
+@keyframes m-drop { from { opacity: 0; translate: 0 -12px; scale: 0.96; } }
+@keyframes m-sheet { from { opacity: 0; translate: 0 24px; scale: 0.94; } }
+@keyframes m-bubble { from { scale: 0; } }
+@keyframes m-bubble-in { from { opacity: 0; scale: 0.85; translate: 0 8px; } }
+@keyframes m-heart { 0% { scale: 1; } 35% { scale: 1.35; } 100% { scale: 1; } }
+
+/* people who ask for less motion get none of it; colours and glow stay */
+@media (prefers-reduced-motion: reduce) {
+  html[data-theme] *, html[data-theme] *::before, html[data-theme] *::backdrop { animation: none !important; transition: none !important; }
+  html[data-theme] :is(button, .pclick, .lf-item, .ch-item, .sug, .tab, .ch-fab):active { scale: none; }
+}

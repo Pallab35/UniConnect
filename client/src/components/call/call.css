@@ -66,3 +66,5 @@
 .push-row > button { flex: none; padding: 8px 16px; border-radius: 999px; }
 .push-err { color: #e0245e; opacity: 1 !important; }
 .push-card .push-bell { font-size: 32px; }
+.call-note { position: relative; z-index: 4; max-width: 420px; margin: auto auto 14px; padding: 8px 14px; border-radius: 12px; font-size: 13px; text-align: center;
+  background: rgba(255, 159, 10, 0.22); border: 1px solid rgba(255, 159, 10, 0.45); }

@@ -36,8 +36,10 @@ const mediaError = (x, video) => {
   if (!navigator.mediaDevices?.getUserMedia) return 'Calls need a secure (https) address.';
   if (x && (x.name === 'NotAllowedError' || x.name === 'SecurityError'))
     return `Allow ${video ? 'camera and microphone' : 'microphone'} access for UniConnect to make calls.`;
-  if (x && x.name === 'NotFoundError') return video ? 'No camera or microphone found.' : 'No microphone found.';
-  return `Could not open the ${video ? 'camera or microphone' : 'microphone'}.`;
+  if (x && x.name === 'NotFoundError') return 'No microphone found. Plug one in (or a headset) and try again.';
+  if (x && (x.name === 'NotReadableError' || x.name === 'AbortError' || x.name === 'TrackStartError'))
+    return 'Your microphone is being used by another app or browser tab. Close it and try again.';
+  return `Could not open the microphone${x && x.name ? ` (${x.name})` : ''}.`;
 };
 
 export function Call() {
@@ -47,6 +49,7 @@ export function Call() {
   const [camOff, setCamOff] = useState(false);
   const [cams, setCams] = useState(1);
   const [secs, setSecs] = useState(0);
+  const [camNote, setCamNote] = useState('');
   const [, redraw] = useState(0);
   const now = useRef(null); // the same as call, readable inside socket handlers
   const pc = useRef(null);
@@ -72,6 +75,7 @@ export function Call() {
     setMuted(false);
     setCamOff(false);
     setSecs(0);
+    setCamNote('');
   };
 
   // stop everything and show a short message (or close at once with no message)
@@ -84,25 +88,42 @@ export function Call() {
     closer.current = setTimeout(() => set(null), 2200);
   };
 
+  // Camera and microphone. For a video call, if the camera cannot be used (no camera,
+  // or another app / browser tab / browser on this computer is using it) the call
+  // still goes ahead with sound only from this side, and says so.
   const media = async (video) => {
-    try {
-      const s = await navigator.mediaDevices.getUserMedia({
-        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
-        video: video ? { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } } : false,
-      });
-      local.current = s;
-      facing.current = 'user';
-      if (video) navigator.mediaDevices.enumerateDevices().then((l) => setCams(l.filter((d) => d.kind === 'videoinput').length)).catch(() => {});
-      return s;
-    } catch (x) {
-      throw new Error(mediaError(x, video));
+    if (!navigator.mediaDevices?.getUserMedia) throw new Error(mediaError(null, video));
+    const audio = { echoCancellation: true, noiseSuppression: true, autoGainControl: true };
+    const tries = video
+      ? [{ audio, video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } } }, { audio, video: true }, { audio, video: false }]
+      : [{ audio, video: false }];
+    let first = null;
+    for (const c of tries) {
+      try {
+        const s = await navigator.mediaDevices.getUserMedia(c);
+        local.current = s;
+        facing.current = 'user';
+        if (video && !s.getVideoTracks().length) {
+          const busy = first && (first.name === 'NotReadableError' || first.name === 'AbortError' || first.name === 'TrackStartError');
+          setCamNote(busy ? 'Your camera is being used by another app or browser, so they hear you but cannot see you.' : 'No camera found, so they hear you but cannot see you.');
+        }
+        if (video) navigator.mediaDevices.enumerateDevices().then((l) => setCams(l.filter((d) => d.kind === 'videoinput').length)).catch(() => {});
+        return s;
+      } catch (x) {
+        first = first || x;
+        if (x.name === 'NotAllowedError' || x.name === 'SecurityError') break; // asking again will not help
+      }
     }
+    throw new Error(mediaError(first, video));
   };
 
   const makePeer = async (id) => {
     const { iceServers } = await api('/calls/ice').catch(() => ({ iceServers: FALLBACK_ICE }));
     const p = new RTCPeerConnection({ iceServers });
     local.current?.getTracks().forEach((t) => p.addTrack(t, local.current));
+    // video call from a computer with no working camera: still receive their video
+    const c = now.current;
+    if (c && c.video && c.role === 'out' && !local.current?.getVideoTracks().length) p.addTransceiver('video', { direction: 'recvonly' });
     p.onicecandidate = (e) => e.candidate && send(id, { candidate: e.candidate.toJSON() });
     p.ontrack = (e) => setRemote(e.streams[0] || new MediaStream([e.track]));
     const watch = () => {
@@ -296,6 +317,8 @@ export function Call() {
   const { user, video, role, phase, note } = call;
   const name = user?.name || 'Someone';
   const showVideo = video && phase !== 'ended';
+  const hasCam = !!local.current?.getVideoTracks().length;
+  const seeThem = showVideo && remote && remote.getVideoTracks().length > 0; // they may have no camera
   const status = phase === 'ended' ? note
     : phase === 'live' ? note || clock(secs)
       : phase === 'connecting' ? 'Connecting...'
@@ -303,24 +326,25 @@ export function Call() {
           : phase === 'ringing' ? 'Ringing...' : 'Calling...';
 
   return createPortal(
-    <div className={'call' + (showVideo ? ' is-video' : '') + (remote && video ? ' has-remote' : '') + ' ' + phase} role="dialog" aria-modal="true" aria-label={`Call with ${name}`}>
-      {showVideo && remote && <video className="call-remote" ref={bind(remote)} autoPlay playsInline />}
-      {!video && remote && <audio ref={bind(remote)} autoPlay />}
-      {showVideo && local.current && (
-        <video className={'call-self' + (remote ? '' : ' full') + (facing.current === 'user' ? ' mirror' : '') + (camOff ? ' off' : '')} ref={bind(local.current)} autoPlay playsInline muted />
+    <div className={'call' + (showVideo ? ' is-video' : '') + (seeThem ? ' has-remote' : '') + ' ' + phase} role="dialog" aria-modal="true" aria-label={`Call with ${name}`}>
+      {seeThem && <video className="call-remote" ref={bind(remote)} autoPlay playsInline />}
+      {remote && !seeThem && <audio ref={bind(remote)} autoPlay />}
+      {showVideo && hasCam && (
+        <video className={'call-self' + (seeThem ? '' : ' full') + (facing.current === 'user' ? ' mirror' : '') + (camOff ? ' off' : '')} ref={bind(local.current)} autoPlay playsInline muted />
       )}
 
-      {!(showVideo && remote && phase === 'live') && (
+      {!(seeThem && phase === 'live') && (
         <div className="call-who">
           <span className={'call-av' + (phase === 'ringing' || phase === 'calling' ? ' pulse' : '')}><Avatar size={112} user={user} /></span>
           <b>{name}</b>
           <span className="call-status" role="status">{status}</span>
         </div>
       )}
-      {showVideo && remote && phase === 'live' && (
+      {seeThem && phase === 'live' && (
         <div className="call-top"><b>{name}</b><span>{status}</span></div>
       )}
 
+      {camNote && phase !== 'ended' && <div className="call-note" role="status">{camNote}</div>}
       {phase !== 'ended' && (
         <div className="call-bar">
           {role === 'in' && phase === 'ringing' ? (
@@ -331,8 +355,8 @@ export function Call() {
           ) : (
             <>
               <button className={'call-btn' + (muted ? ' on' : '')} aria-label={muted ? 'Unmute' : 'Mute'} aria-pressed={muted} onClick={toggleMute}><Svg d={I.mic} slash={muted} /><span>{muted ? 'Unmute' : 'Mute'}</span></button>
-              {video && <button className={'call-btn' + (camOff ? ' on' : '')} aria-label={camOff ? 'Turn camera on' : 'Turn camera off'} aria-pressed={camOff} onClick={toggleCam}><Svg d={I.video} slash={camOff} /><span>Camera</span></button>}
-              {video && cams > 1 && <button className="call-btn" aria-label="Switch camera" onClick={flip}><Svg d={I.flip} /><span>Flip</span></button>}
+              {video && hasCam && <button className={'call-btn' + (camOff ? ' on' : '')} aria-label={camOff ? 'Turn camera on' : 'Turn camera off'} aria-pressed={camOff} onClick={toggleCam}><Svg d={I.video} slash={camOff} /><span>Camera</span></button>}
+              {video && hasCam && cams > 1 && <button className="call-btn" aria-label="Switch camera" onClick={flip}><Svg d={I.flip} /><span>Flip</span></button>}
               <button className="call-btn red" aria-label="End call" onClick={hangup}><Svg d={I.phone} /><span>End</span></button>
             </>
           )}

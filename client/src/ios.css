@@ -261,3 +261,35 @@ html[data-theme] .lf-photo { background: var(--i-fill); }
 html[data-theme] .hp-course.on { background-color: var(--g-tint); color: var(--i-blue); }
 html[data-theme] .hp-courses .hp-course { border: 0; background-color: var(--i-fill); }
 html[data-theme] .hp-courses .hp-course.on { border: 0; background-color: var(--i-blue); color: #fff; }
+
+/* ---------- chat composer: one row, like iMessage ---------- */
+html[data-theme] .ch-form { align-items: center; gap: 4px; padding: 8px 10px; border-top: 0.5px solid var(--i-sep); }
+html[data-theme] .ch-icon {
+  flex: none; width: 38px; height: 38px; display: grid; place-items: center; border-radius: 50%;
+  color: var(--i-blue); cursor: pointer; transition: background-color 0.2s;
+}
+html[data-theme] .ch-icon:hover { background: var(--i-fill); }
+html[data-theme] .ch-icon:active { background: var(--i-fill2); }
+html[data-theme] .ch-form input { min-height: 38px; padding: 8px 14px; border-radius: 19px; margin: 0 2px; }
+html[data-theme] .ch-form .ch-send {
+  flex: none; width: 34px; height: 34px; padding: 0; display: grid; place-items: center; border-radius: 50%; color: #fff;
+}
+html[data-theme] .ch-form .ch-send:disabled { opacity: 0.35; }
+
+/* ---------- phones: an open chat fills the screen ----------
+   The header stays on top, only the messages scroll, and the message box sits right on the keyboard.
+   --vv-h / --vv-top come from utils/viewport.js (the part of the screen the keyboard leaves free). */
+@media (max-width: 700px) {
+  html[data-theme] .ch-panel:has(.ch-thead):not(#_) {
+    position: fixed; top: var(--vv-top, 0px); right: 0; bottom: auto; left: 0; z-index: 1100;
+    width: auto; max-width: none; height: var(--vv-h, 100dvh); min-height: 0; margin: 0;
+    border: 0; border-radius: 0; padding-top: env(safe-area-inset-top); box-shadow: none; animation: none;
+  }
+  html:has(.ch-panel .ch-thead), html:has(.ch-panel .ch-thead) body { overflow: hidden; overscroll-behavior: none; }
+  html[data-theme] .ch-panel:has(.ch-thead) .ch-msgs { min-height: 0; }
+  html[data-theme] .ch-panel:has(.ch-thead) .ch-head { flex: none; }
+  /* with the keyboard open the bottom safe area is under the keyboard */
+  html.kb-open[data-theme] .ch-form { padding-bottom: 8px; }
+}
+/* keyboard open: the floating tab bar and chat button step aside */
+html.kb-open[data-theme] .tabs, html.kb-open[data-theme] .ch-fab:not(.on) { visibility: hidden; }

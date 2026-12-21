@@ -69,7 +69,10 @@ export function Thread({ c, open, me, back, close }) {
     // photos load after the text: stay at the bottom while they grow the list
     const grew = () => stick.current && toEnd();
     b.addEventListener('load', grew, true);
-    return () => b.removeEventListener('load', grew, true);
+    // the keyboard opening makes the list shorter: keep the newest message in view
+    const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(grew) : null;
+    ro?.observe(b);
+    return () => { b.removeEventListener('load', grew, true); ro?.disconnect(); };
   }, []);
   const onScroll = () => { const b = box.current; stick.current = b.scrollHeight - b.scrollTop - b.clientHeight < 80; };
   useSocket('connect', load); // catch up after a reconnect
@@ -201,20 +204,20 @@ export function Thread({ c, open, me, back, close }) {
           <button type="button" aria-label="Remove attachment" onClick={() => setPending(null)}>{'\u00d7'}</button>
         </div>
       )}
-      <div className="ch-tools">
-        <label className="ch-tool">
-          {'\u{1F5BC}'} Photo
-          <input className="ch-hide" type="file" accept={PHOTO_ACCEPT} onChange={choose} />
-        </label>
-        <label className="ch-tool">
-          {'\u{1F4CE}'} File
-          <input className="ch-hide" type="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.zip" onChange={choose} />
-        </label>
-        <span className="ch-limit">Files up to 1 MB</span>
-      </div>
+      {/* one row, like iMessage: photo, file, the message box and a round send button */}
       <form className="ch-form" onSubmit={send}>
-        <input autoFocus maxLength={1000} placeholder="Type a message" aria-label="Type a message" value={text} onChange={type} />
-        <button className="ch-send" disabled={(!text.trim() && !pending) || busy} aria-label="Send">Send</button>
+        <label className="ch-icon" title="Send a photo">
+          <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3" /><circle cx="9" cy="10" r="1.6" /><path d="M21 16l-5-5-8 8" /></svg>
+          <input className="ch-hide" type="file" aria-label="Send a photo" accept={PHOTO_ACCEPT} onChange={choose} />
+        </label>
+        <label className="ch-icon" title="Send a file (up to 1 MB)">
+          <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M21 11.5l-8.6 8.6a5 5 0 0 1-7.1-7.1l8.6-8.6a3.4 3.4 0 0 1 4.8 4.8l-8.6 8.6a1.7 1.7 0 0 1-2.4-2.4l7.9-7.9" /></svg>
+          <input className="ch-hide" type="file" aria-label="Send a file, up to 1 MB" accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.zip" onChange={choose} />
+        </label>
+        <input autoFocus maxLength={1000} placeholder="Message" aria-label="Type a message" value={text} onChange={type} enterKeyHint="send" />
+        <button className="ch-send" disabled={(!text.trim() && !pending) || busy} aria-label="Send" title="Send">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7" /></svg>
+        </button>
       </form>
     </>
   );

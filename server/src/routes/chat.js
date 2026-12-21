@@ -16,6 +16,17 @@ const FILE_TYPES = [...IMAGES, 'application/pdf', 'text/plain', 'text/csv', 'app
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'application/vnd.ms-powerpoint',
   'application/vnd.openxmlformats-officedocument.presentationml.presentation'];
 const EMOJIS = ['\u{1F44D}', '\u2764\uFE0F', '\u{1F602}', '\u{1F62E}', '\u{1F622}', '\u{1F64F}'];
+const { sniff } = require('../utils/helpers');
+// the first bytes must match the type the file claims to be (a renamed program or web page is refused)
+const fileOk = (buf, type) => {
+  if (IMAGES.includes(type)) return sniff(buf, type);
+  if (type === 'application/pdf') return buf.toString('latin1', 0, 5) === '%PDF-';
+  if (/openxmlformats|zip/.test(type)) return buf.toString('latin1', 0, 4) === 'PK\x03\x04';
+  if (/msword|ms-excel|ms-powerpoint/.test(type)) return buf.toString('hex', 0, 8) === 'd0cf11e0a1b11ae1';
+  return !buf.includes(0); // text and CSV: no binary data
+};
+// a file name with no folders, control characters or tricks like "photo.jpg\u202Eexe"
+const safeName = (n) => String(n || 'file').replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069/\\:*?"<>|]/g, '_').replace(/^\.+/, '').trim().slice(0, 120) || 'file';
 const pub = (m) => { const o = m.toObject(); delete o.data; return o; };
 const other = (c, me) => (String(c.from._id || c.from) === String(me) ? c.to : c.from);
 const changed = (c) => [c.from, c.to].forEach((u) => emit(u, 'chat:changed'));
@@ -53,7 +64,7 @@ router.get('/', wrap(async (req, res) => {
 router.post('/request/:userId', wrap(async (req, res) => {
   const me = String(req.user._id);
   const them = req.params.userId;
-  if (them === me || !(await User.exists({ _id: them }))) return res.status(400).json({ error: 'Invalid user' });
+  if (!/^[a-f0-9]{24}$/i.test(them) || them === me || !(await User.exists({ _id: them, banned: { $ne: true } }))) return res.status(400).json({ error: 'Invalid user' });
   const key = [me, them].sort().join('_');
   const c = (await Connection.findOne({ key })) || (await Connection.create({ key, from: me, to: them }));
   changed(c);
@@ -84,11 +95,14 @@ router.post('/:id/messages', accepted(async (req, res, c) => {
   const text = String(req.body.text || '').trim().slice(0, 1000);
   let file = null;
   if (req.body.file) {
-    const m = /^data:([^;]+);base64,([A-Za-z0-9+/=]+)$/.exec(req.body.file.data || '');
+    const data = typeof req.body.file.data === 'string' ? req.body.file.data : '';
+    if (data.length > Math.ceil(FILE_MAX / 3) * 4 + 300) return res.status(400).json({ error: 'Files can be up to 1 MB' });
+    const m = /^data:([^;]+);base64,([A-Za-z0-9+/=]+)$/.exec(data);
     if (!m || !FILE_TYPES.includes(m[1])) return res.status(400).json({ error: 'This file type is not allowed' });
     const buf = Buffer.from(m[2], 'base64');
     if (buf.length > FILE_MAX) return res.status(400).json({ error: 'Files can be up to 1 MB' });
-    file = { buf, type: m[1], name: String(req.body.file.name || 'file').slice(0, 120) };
+    if (!fileOk(buf, m[1])) return res.status(400).json({ error: 'This file does not look like what its type says' });
+    file = { buf, type: m[1], name: safeName(req.body.file.name) };
   }
   // sharing a post: anyone who can see the post can send it (a repost shares the original)
   let share = null;
@@ -122,8 +136,9 @@ router.get('/:id/messages/:mid/file', accepted(async (req, res, c) => {
   res.set({
     'Content-Type': m.file.type,
     'X-Content-Type-Options': 'nosniff',
+    'Content-Security-Policy': "default-src 'none'; sandbox", // a file can never run as a page on this site
     'Cache-Control': 'private, max-age=3600',
-    'Content-Disposition': `${inline ? 'inline' : 'attachment'}; filename*=UTF-8''${encodeURIComponent(m.file.name)}`,
+    'Content-Disposition': `${inline ? 'inline' : 'attachment'}; filename*=UTF-8''${encodeURIComponent(safeName(m.file.name))}`,
   }).send(m.data);
 }));
 
@@ -131,7 +146,7 @@ router.post('/:id/messages/:mid/react', accepted(async (req, res, c) => {
   const { emoji } = req.body;
   if (!EMOJIS.includes(emoji)) return res.status(400).json({ error: 'Unknown reaction' });
   const m = await Message.findOne({ _id: req.params.mid, conn: c._id });
-  if (!m) return res.sendStatus(404);
+  if (!m || m.unsent) return res.sendStatus(404); // an unsent message cannot get reactions
   const mineNow = m.reactions.find((x) => String(x.by) === String(req.user._id));
   const remove = mineNow?.emoji === emoji; // the same emoji again takes it back
   m.reactions = m.reactions.filter((x) => String(x.by) !== String(req.user._id));

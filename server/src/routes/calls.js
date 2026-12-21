@@ -10,8 +10,8 @@ router.get('/ice', auth, (req, res) => res.json({ iceServers: iceServers() }));
 // so it sends the key that came with the notification instead of a login)
 router.post('/:id/decline', (req, res) => {
   try {
-    const k = jwt.verify(String(req.body.key || ''), process.env.JWT_SECRET);
-    if (k.call !== req.params.id) throw 0;
+    const k = jwt.verify(String(req.body.key || ''), process.env.JWT_SECRET, { algorithms: ['HS256'] });
+    if (k.typ !== 'decline' || k.call !== req.params.id) throw 0;
     res.json({ ok: decline(req.params.id, k.u) });
   } catch {
     res.status(401).json({ error: 'This call can no longer be declined' });

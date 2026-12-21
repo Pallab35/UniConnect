@@ -55,7 +55,10 @@ export default function App() {
     localStorage.token
       ? early('/me')
           .then(setMe)
-          .catch(() => delete localStorage.token)
+          .catch((e) => {
+            delete localStorage.token;
+            if (e.banned) sessionStorage.signedOut = e.message; // shown on the login page
+          })
           .finally(() => setReady(true))
       : setReady(true);
   }, []);

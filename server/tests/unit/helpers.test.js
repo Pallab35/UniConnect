@@ -1,12 +1,13 @@
 // Tests for small helpers (src/utils/helpers.js).
 const { pic, rxEsc, shownTo, noHiddenOriginals } = require('../../src/utils/helpers');
+const { photo, photoBytes } = require('../setup/factory');
 
 describe('Helpers: photos, search and hidden posts', () => {
   describe('pic(): photo upload check', () => {
     test('accepts a small PNG data URL', () => {
-      const r = pic('data:image/png;base64,' + Buffer.from('fake image').toString('base64'));
+      const r = pic(photo('png', 40));
       expect(r.type).toBe('image/png');
-      expect(r.buf.toString()).toBe('fake image');
+      expect(r.buf.equals(photoBytes('png', 40))).toBe(true);
     });
 
     test('rejects other file types', () => {

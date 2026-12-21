@@ -13,7 +13,11 @@ const FEATS = [
 ];
 
 export function Auth({ onAuth }) {
-  const [reg, setReg] = useState(false), [f, setF] = useState({}), [err, setErr] = useState(''), [show, setShow] = useState(false);
+  const [reg, setReg] = useState(false), [f, setF] = useState({}), [show, setShow] = useState(false);
+  // why you were signed out (account suspended), shown once
+  const [err, setErr] = useState(() => {
+    try { const m = sessionStorage.signedOut || ''; delete sessionStorage.signedOut; return m; } catch { return ''; }
+  });
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
   const switchTo = (r) => { setReg(r); setErr(''); };
   const go = async (e) => {
@@ -41,14 +45,14 @@ export function Auth({ onAuth }) {
           <h2>{reg ? 'Create your account' : 'Welcome back'}</h2>
           <p className="mute">{reg ? 'Join your university community.' : 'Log in with your university account.'}</p>
           {reg && <>
-            <label>Full name<input placeholder="Your full name" onChange={set('name')} /></label>
-            <label>Username<input placeholder="Pick a username" onChange={set('username')} /></label>
+            <label>Full name<input placeholder="Your full name" maxLength={80} autoComplete="name" onChange={set('name')} /></label>
+            <label>Username<input placeholder="Pick a username" maxLength={30} autoComplete="username" onChange={set('username')} /></label>
             <label>University email<input type="email" placeholder="you@university.edu" onChange={set('email')} /></label>
           </>}
           {!reg && <label>Email or username<input placeholder="you@university.edu" onChange={set('login')} /></label>}
           <label>Password
             <div className="pw">
-              <input type={show ? 'text' : 'password'} placeholder={reg ? 'At least 6 characters' : 'Enter your password'} onChange={set('password')} />
+              <input type={show ? 'text' : 'password'} placeholder={reg ? 'At least 8 characters' : 'Enter your password'} autoComplete={reg ? 'new-password' : 'current-password'} minLength={reg ? 8 : undefined} maxLength={72} onChange={set('password')} />
               <button type="button" className="eye" aria-label={show ? 'Hide password' : 'Show password'} onClick={() => setShow(!show)}>
                 <Ic size={20}><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" /></Ic>
               </button>

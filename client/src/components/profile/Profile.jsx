@@ -189,23 +189,23 @@ export function Profile({ username, me, setMe, open, onUser }) {
           {perr && <p className="err">{perr}</p>}
           <label>
             Name
-            <input value={f.name} onChange={set('name')} />
+            <input maxLength={80} value={f.name} onChange={set('name')} />
           </label>
           <label>
             Department
-            <input placeholder="Computer Science & Engineering" value={f.department} onChange={set('department')} />
+            <input maxLength={100} placeholder="Computer Science & Engineering" value={f.department} onChange={set('department')} />
           </label>
           <label>
             Bio
-            <textarea rows={2} value={f.bio} onChange={set('bio')} />
+            <textarea rows={2} maxLength={500} value={f.bio} onChange={set('bio')} />
           </label>
           <label>
             Education
-            <input placeholder="B.Sc. in CSE, 7th semester" value={f.education} onChange={set('education')} />
+            <input maxLength={150} placeholder="B.Sc. in CSE, 7th semester" value={f.education} onChange={set('education')} />
           </label>
           <label>
             Location
-            <input placeholder="Dhaka, Bangladesh" value={f.location} onChange={set('location')} />
+            <input maxLength={100} placeholder="Dhaka, Bangladesh" value={f.location} onChange={set('location')} />
           </label>
           <label>
             Skills (separate with commas)

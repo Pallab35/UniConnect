@@ -6,7 +6,7 @@ const schema = new Schema({
   post: id('Post'),
   author: id('User'),
   text: { type: String, required: true, maxlength: 500 },
-  reports: [{ by: id('User'), reason: String }],
+  reports: [{ by: id('User'), reason: { type: String, maxlength: 200 }, at: Date }],
   flagged: { type: Boolean, default: false },
   autoFlagged: { type: Boolean, default: false },
   flagReason: { type: String, default: '' },

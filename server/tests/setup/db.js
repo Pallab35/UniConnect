@@ -5,7 +5,8 @@ const path = require('path');
 const useTestDb = () => {
   beforeAll(async () => {
     const name = 'uniconnect_' + path.basename(expect.getState().testPath, '.test.js').replace(/\W/g, '_');
-    await mongoose.connect(process.env.TEST_MONGO_URI, { dbName: name });
+    // runtimeAdapters: the MongoDB driver loads 'os' with import(), which Jest's sandbox does not allow
+    await mongoose.connect(process.env.TEST_MONGO_URI, { dbName: name, runtimeAdapters: { os: require('os') } });
     await Promise.all(Object.values(mongoose.models).map((m) => m.init())); // build unique indexes
   });
   afterEach(async () => {

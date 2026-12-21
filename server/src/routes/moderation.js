@@ -64,6 +64,7 @@ router.post('/reports/post/:id', auth, wrap(async (req, res) => {
   const p = await Post.findById(req.params.id);
   if (!p) return res.sendStatus(404);
   if (!p.reports) p.reports = [];
+  if (p.reports.some((r) => String(r.by) === String(req.user._id))) return res.json({ ok: true }); // already reported by you
   p.reports.push({ by: req.user._id, reason: String(reason || '').slice(0, 200), at: new Date() });
   p.reviewed = false;
   await p.save();
@@ -79,6 +80,7 @@ router.post('/reports/comment/:id', auth, wrap(async (req, res) => {
   const c = await Comment.findById(req.params.id);
   if (!c) return res.sendStatus(404);
   if (!c.reports) c.reports = [];
+  if (c.reports.some((r) => String(r.by) === String(req.user._id))) return res.json({ ok: true });
   c.reports.push({ by: req.user._id, reason: String(reason || '').slice(0, 200), at: new Date() });
   c.reviewed = false;
   await c.save();
@@ -96,14 +98,14 @@ router.get('/admin/reports', auth, role('admin'), wrap(async (req, res) => {
 }));
 
 router.post('/admin/posts/:id/hide', auth, role('admin'), wrap(async (req, res) => {
-  const p = await Post.findByIdAndUpdate(req.params.id, { hidden: true }, { new: true });
+  const p = await Post.findByIdAndUpdate(req.params.id, { flagged: true, reviewed: true }, { returnDocument: 'after' }); // hidden for everyone
   if (!p) return res.sendStatus(404);
   await Notification.deleteMany({ post: p._id });
   res.json(p);
 }));
 
 router.post('/admin/comments/:id/hide', auth, role('admin'), wrap(async (req, res) => {
-  const c = await Comment.findByIdAndUpdate(req.params.id, { hidden: true }, { new: true });
+  const c = await Comment.findByIdAndUpdate(req.params.id, { flagged: true, reviewed: true }, { returnDocument: 'after' });
   if (!c) return res.sendStatus(404);
   await Notification.deleteMany({ comment: c._id });
   res.json(c);
@@ -114,19 +116,6 @@ router.delete('/admin/posts/:id', auth, role('admin'), wrap(async (req, res) => 
   if (!p) return res.sendStatus(404);
   await removePost(p); // its photo, video, comments, reposts and notifications too
   res.json({ ok: true });
-}));
-
-router.post('/admin/users/:id/ban', auth, role('admin'), wrap(async (req, res) => {
-  const { reason, expires } = req.body;
-  const u = await User.findByIdAndUpdate(req.params.id, { banned: true, banReason: reason, banExpires: expires ? new Date(expires) : null }, { new: true }).select(PUB);
-  if (!u) return res.sendStatus(404);
-  res.json(u);
-}));
-
-router.post('/admin/users/:id/unban', auth, role('admin'), wrap(async (req, res) => {
-  const u = await User.findByIdAndUpdate(req.params.id, { $unset: { banned: 1, banReason: 1, banExpires: 1 } }, { new: true }).select(PUB);
-  if (!u) return res.sendStatus(404);
-  res.json(u);
 }));
 
 module.exports = router;

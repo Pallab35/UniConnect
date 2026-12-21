@@ -352,6 +352,7 @@ function Invites({ open, onChange, me }) {
   const [msg, setMsg] = useState(['', '']);
   const [confirm, setConfirm] = useState(null); // user picked, waiting for "Send invitation"
   const [demote, setDemote] = useState(null); // staff member picked, waiting for "Remove role"
+  const [suspend, setSuspend] = useState(null); // student picked, waiting for "Suspend"
   const [team, setTeam] = useState([]);
   const loadTeam = () =>
     Promise.all([api('/admin/users?role=admin'), api('/admin/users?role=moderator')])
@@ -373,6 +374,35 @@ function Invites({ open, onChange, me }) {
       setMsg(['err', x.message]);
     }
   };
+
+  // suspend: logged out everywhere, cannot log in, cannot be messaged; lift: back to normal
+  const setBan = async (u, on) => {
+    try {
+      await api(`/admin/users/${u._id}/${on ? 'ban' : 'unban'}`, 'POST', on ? { reason: suspend?.reason || '' } : undefined);
+      setSuspend(null);
+      setMsg(['ok', on ? `${u.name} is suspended and has been logged out.` : `${u.name} can use UniConnect again.`]);
+      setTick((n) => n + 1);
+      onChange();
+    } catch (x) {
+      setMsg(['err', x.message]);
+    }
+  };
+
+  const suspendBox = suspend && (
+    <div className="md-confirm danger-box">
+      <b>Suspend {suspend.name}?</b>
+      <p className="mute">
+        They are logged out on every device straight away and cannot log in, send messages or get notifications
+        until you lift the suspension. Their posts stay up; remove any that break the rules from the review queue.
+      </p>
+      <input className="md-find" placeholder="Reason (only admins see it)" maxLength={300} value={suspend.reason || ''}
+        onChange={(e) => setSuspend({ ...suspend, reason: e.target.value })} />
+      <div className="row">
+        <button className="md-no" onClick={() => setBan(suspend, true)}>Suspend</button>
+        <button onClick={() => setSuspend(null)}>Cancel</button>
+      </div>
+    </div>
+  );
 
   const staffRow = (u, where) =>
     u._id === me._id ? (
@@ -485,6 +515,7 @@ function Invites({ open, onChange, me }) {
           </div>
         )}
         {demoteBox('search')}
+        {suspendBox}
         <p className="mute md-hint">{q.trim() ? `Results for "${q.trim()}" (all roles)` : 'Newest students. Search to find anyone.'}</p>
         {found.length === 0 && <p className="mute">No users found.</p>}
         {found.map((u) => (
@@ -496,7 +527,15 @@ function Invites({ open, onChange, me }) {
             </span>
             <span className={'md-role ' + u.role}>{u.role}</span>
             {['admin', 'moderator'].includes(u.role) && staffRow(u, 'search')}
-            {pendingFor.has(u._id) ? (
+            {u.role === 'student' && u._id !== me._id && (u.banned ? (
+              <>
+                <span className="md-pill high">Suspended</span>
+                <button className="link" onClick={() => setBan(u, false)}>Lift</button>
+              </>
+            ) : (
+              <button className="link danger" onClick={() => { setMsg(['', '']); setConfirm(null); setSuspend(u); }}>Suspend</button>
+            ))}
+            {u.banned ? null : pendingFor.has(u._id) ? (
               <span className="md-pill med">Invited</span>
             ) : (
               <button className="primary" disabled={u.role === role} onClick={() => { setMsg(['', '']); setConfirm(u); }}>

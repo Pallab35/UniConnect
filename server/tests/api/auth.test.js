@@ -26,7 +26,7 @@ describe('Authentication API', () => {
       expect(saved.password).toMatch(/^\$2[aby]\$/); // bcrypt hash
     });
 
-    test('rejects missing fields or a password under 6 characters (400)', async () => {
+    test('rejects missing fields or a password under 8 characters (400)', async () => {
       expect((await request(app).post('/api/auth/register').send({ ...newStudent, password: '123' })).status).toBe(400);
       expect((await request(app).post('/api/auth/register').send({ username: 'x' })).status).toBe(400);
     });

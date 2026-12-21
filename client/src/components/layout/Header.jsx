@@ -8,6 +8,7 @@ import { Ic, ICON_PATHS } from '../ui/Icon';
 import { SearchBar } from '../search/SearchBar';
 import { Copyright } from '../ui/Copyright';
 import { useExit } from '../../utils/exit';
+import { api } from '../../utils/api';
 
 export function Header({ me, theme, setTheme, view, setView, setMenu, menu, unread, badges, onVisit, open }) {
   const go = (t) => { setView({ t }); setMenu(false); onVisit(); };
@@ -148,6 +149,14 @@ export function Header({ me, theme, setTheme, view, setView, setMenu, menu, unre
               <button className="acct-item out" role="menuitem" onClick={async () => { await forgetDevice(); localStorage.removeItem('token'); window.location.reload(); }}>
                 <Ic d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9" size={18} />
                 Log out
+              </button>
+              <button className="acct-item out" role="menuitem" onClick={async () => {
+                // every device signed in to this account is logged out, this one included
+                try { await api('/auth/logout-all', 'POST'); } catch { /* already logged out */ }
+                await forgetDevice(); localStorage.removeItem('token'); window.location.reload();
+              }}>
+                <Ic d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9" size={18} />
+                Log out on all devices
               </button>
               <hr className="acct-line" />
               <Copyright className="acct-copy" />

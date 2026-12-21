@@ -20,7 +20,7 @@ const schema = new Schema({
   poster: { type: Buffer, select: false }, // first frame, shown before the video plays
   posterType: { type: String, default: '' },
   likes: [id('User')],
-  reports: [{ by: id('User'), reason: String }],
+  reports: [{ by: id('User'), reason: { type: String, maxlength: 200 }, at: Date }],
   flagged: { type: Boolean, default: false },
   autoFlagged: { type: Boolean, default: false }, // hidden by the AI check, waiting for a moderator
   flagReason: { type: String, default: '' },

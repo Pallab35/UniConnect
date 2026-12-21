@@ -15,7 +15,7 @@ router.get('/teams', auth, wrap(async (req, res) => {
 router.post('/events/:id/teams', auth, wrap(async (req, res) => {
   const e = await Event.findById(req.params.id);
   if (!e) return res.status(404).json({ error: 'This event no longer exists' });
-  const name = (req.body.name || '').trim();
+  const name = String(req.body.name || '').trim();
   if (!name) return res.status(400).json({ error: 'Give your team a name' });
   if (await Team.findOne({ event: e._id, members: req.user._id })) return res.status(409).json({ error: 'You are already in a team for this event' });
   const skills = (Array.isArray(req.body.skillsNeeded) ? req.body.skillsNeeded : []).map((x) => String(x).trim()).filter(Boolean).slice(0, 10);

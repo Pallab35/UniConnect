@@ -24,6 +24,27 @@ describe('api() helper', () => {
     await expect(api('/me')).rejects.toThrow('Please log in');
   });
 
+  test('a suspended account or a login that no longer works is signed out', async () => {
+    localStorage.token = 'abc';
+    mockApi(() => ({ status: 403, body: { error: 'Your account has been suspended.', banned: true } }));
+    await expect(api('/posts/feed')).rejects.toMatchObject({ banned: true, status: 403 });
+    expect(localStorage.token).toBeUndefined();
+    expect(sessionStorage.signedOut).toBe('Your account has been suspended.');
+    delete sessionStorage.signedOut;
+
+    localStorage.token = 'abc';
+    mockApi(() => ({ status: 401, body: { error: 'Please log in' } }));
+    await expect(api('/chat')).rejects.toThrow('Please log in');
+    expect(localStorage.token).toBeUndefined();
+  });
+
+  test('a wrong password on the login page keeps you where you are', async () => {
+    localStorage.token = 'abc';
+    mockApi(() => ({ status: 401, body: { error: 'Wrong email/username or password' } }));
+    await expect(api('/auth/login', 'POST', {})).rejects.toThrow('Wrong email');
+    expect(localStorage.token).toBe('abc');
+  });
+
   test('throws a general message when the server gives no reason', async () => {
     mockApi(() => ({ status: 500 }));
     await expect(api('/me')).rejects.toThrow('Something went wrong');

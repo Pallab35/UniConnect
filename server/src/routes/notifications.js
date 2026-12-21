@@ -7,7 +7,7 @@ router.get('/', auth, wrap(async (req, res) => {
   const { unread, limit } = req.query;
   const q = { user: req.user._id };
   if (unread === 'true') q.read = false;
-  const items = await Notification.find(q).sort({ createdAt: -1 }).limit(Number(limit) || 50).populate('from', 'name username hasAvatar avatarV')
+  const items = await Notification.find(q).sort({ createdAt: -1 }).limit(Math.min(100, Math.max(1, Number(limit) || 50))).populate('from', 'name username hasAvatar avatarV')
     .populate('post', 'text hasImage hasVideo')
     .populate('item', 'title type')
     .populate('help', 'title course')
@@ -29,7 +29,8 @@ router.get('/', auth, wrap(async (req, res) => {
 router.post('/read', auth, wrap(async (req, res) => {
   const { ids } = req.body;
   if (!Array.isArray(ids) || !ids.length) return res.status(400).json({ error: 'ids array required' });
-  await Notification.updateMany({ _id: { $in: ids }, user: req.user._id }, { $set: { read: true } });
+  const valid = ids.map(String).filter((i) => /^[a-f0-9]{24}$/i.test(i)).slice(0, 500);
+  await Notification.updateMany({ _id: { $in: valid }, user: req.user._id }, { $set: { read: true } });
   res.json({ ok: true });
 }));
 

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { io } from 'socket.io-client';
-import { api } from '../../utils/api';
+import { api, signOut } from '../../utils/api';
 
 const URL = import.meta.env.VITE_SOCKET_URL || (import.meta.env.DEV ? `http://${window.location.hostname}:5000` : '/');
 let socket;
@@ -12,6 +12,12 @@ export const getSocket = () => {
     // if not, messages and calls also arrive as push notifications
     socket = io(URL, { auth: (cb) => cb({ token: localStorage.token, visible: visible() }) });
     document.addEventListener('visibilitychange', () => socket.connected && socket.emit('visible', visible()));
+    // the server refused the login (suspended account) or closed the connection (suspended, or
+    // "log out everywhere"): /me then signs out with the reason; otherwise connect again
+    socket.on('connect_error', (e) => { if (/suspended/i.test(e.message)) signOut(e.message); });
+    socket.on('disconnect', (why) => {
+      if (why === 'io server disconnect') api('/me').then(() => socket.connect()).catch(() => {});
+    });
   }
   return socket;
 };

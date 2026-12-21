@@ -26,6 +26,11 @@ module.exports = model('User', new Schema({
   coverV: { type: Number, default: 0 },
   lastActive: Date, // last time the app was open, for "Active 5m ago"
   seen: { feed: Date, events: Date, lost: Date, help: Date }, // last visit, for the icon counts
+  // security: raising tokenV logs the account out everywhere; banned accounts cannot log in or use the app
+  tokenV: { type: Number, default: 0 },
+  banned: { type: Boolean, default: false },
+  bannedAt: Date,
+  banReason: { type: String, default: '', maxlength: 300 },
   following: [id('User')],
   followers: [id('User')],
 }, { timestamps: true }));

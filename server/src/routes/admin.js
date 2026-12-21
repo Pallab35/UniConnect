@@ -5,7 +5,7 @@ const { auth, wrap, role, clean } = require('../middleware/auth');
 const { rxEsc, notify } = require('../utils/helpers');
 
 const admin = [auth, role('admin')];
-const CARD = 'name username role department hasAvatar avatarV';
+const CARD = 'name username role department hasAvatar avatarV banned';
 const WEEK = 7 * 86400000;
 
 // Counts for the admin panel's user stats section.
@@ -60,8 +60,9 @@ router.get('/admin/invites', ...admin, wrap(async (req, res) => {
 
 router.post('/admin/invites', ...admin, wrap(async (req, res) => {
   const r = req.body.role === 'moderator' ? 'moderator' : 'admin';
-  const u = await User.findById(req.body.userId).catch(() => null);
+  const u = await User.findById(String(req.body.userId || '')).catch(() => null);
   if (!u) return res.status(404).json({ error: 'User not found' });
+  if (u.banned) return res.status(400).json({ error: `${u.name} is suspended` });
   if (u.role === r) return res.status(400).json({ error: `${u.name} is already ${r === 'admin' ? 'an admin' : 'a moderator'}` });
   if (await RoleInvite.exists({ to: u._id, status: 'pending' })) {
     return res.status(409).json({ error: `${u.name} already has a pending invitation` });
@@ -88,9 +89,33 @@ router.post('/admin/users/:id/remove-role', ...admin, wrap(async (req, res) => {
   u.role = 'student';
   await u.save();
   require('../socket').emit(u._id, 'me', {});
+  require('../socket').setStaff(u._id, false); // stops getting the review queue's live updates
   await RoleInvite.updateMany({ to: u._id, status: 'pending' }, { status: 'cancelled' });
   await notify(u._id, req.user._id, 'roleremoved', undefined, { onComment: was === 'moderator' });
   res.json({ ok: true, user: { _id: u._id, role: u.role } });
+}));
+
+// Suspend an account: they are logged out everywhere right away, cannot log in again,
+// cannot be messaged and get no notifications until an admin lifts it. Staff must lose their role first.
+router.post('/admin/users/:id/ban', ...admin, wrap(async (req, res) => {
+  const u = await User.findById(req.params.id);
+  if (!u) return res.status(404).json({ error: 'User not found' });
+  if (String(u._id) === String(req.user._id)) return res.status(400).json({ error: "You can't suspend yourself" });
+  if (u.role !== 'student') return res.status(400).json({ error: `Remove ${u.name}'s ${u.role} role first` });
+  u.banned = true;
+  u.bannedAt = new Date();
+  u.banReason = String(req.body.reason || '').trim().slice(0, 300);
+  u.tokenV = (u.tokenV || 0) + 1; // every login token they have stops working
+  await u.save();
+  require('../socket').kick(u._id);
+  await require('../models/PushSub').deleteMany({ user: u._id });
+  res.json({ ok: true, user: { _id: u._id, banned: true } });
+}));
+
+router.post('/admin/users/:id/unban', ...admin, wrap(async (req, res) => {
+  const u = await User.findByIdAndUpdate(req.params.id, { banned: false, $unset: { bannedAt: 1 }, banReason: '' }, { returnDocument: 'after' });
+  if (!u) return res.status(404).json({ error: 'User not found' });
+  res.json({ ok: true, user: { _id: u._id, banned: false } });
 }));
 
 // The invited user's side.
@@ -110,6 +135,7 @@ router.post('/invites/:id/:answer(accept|reject)', auth, wrap(async (req, res) =
     req.user.role = inv.role;
     await req.user.save();
     require('../socket').emit(req.user._id, 'me', {});
+    require('../socket').setStaff(req.user._id, true);
   }
   await Notification.updateMany({ invite: inv._id, user: req.user._id }, { read: true });
   await notify(inv.from, req.user._id, yes ? 'roleaccept' : 'rolereject', undefined, { invite: inv._id });

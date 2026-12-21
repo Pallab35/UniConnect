@@ -123,12 +123,16 @@ describe('Sweeping unused videos', () => {
     await age(old, 2 * 864e5);
     const orphan = new mongoose.Types.ObjectId(await video.save(mp4(), 'video/mp4', id));
     await files().updateOne({ _id: orphan }, { $set: { 'metadata.attached': true, uploadDate: new Date(Date.now() - 2 * 3600e3) } });
-    await chunks().insertOne({ files_id: new mongoose.Types.ObjectId(), n: 0, data: Buffer.from('x') }); // stray piece
+    const hoursAgo = (h) => mongoose.Types.ObjectId.createFromTime(Math.floor(Date.now() / 1000) - h * 3600);
+    await chunks().insertOne({ _id: hoursAgo(2), files_id: new mongoose.Types.ObjectId(), n: 0, data: Buffer.from('x') }); // stray piece
+    const uploading = new mongoose.Types.ObjectId(); // an upload still in progress: chunks, no file entry yet
+    await chunks().insertOne({ files_id: uploading, n: 0, data: Buffer.from('y') });
 
     const r = await sweep();
     expect(r).toEqual({ files: 2, chunks: 1 });
     const left = (await files().find().toArray()).map((f) => String(f._id)).sort();
     expect(left).toEqual([used.body.id, fresh.body.id].map(String).sort());
-    expect(await chunks().countDocuments({ files_id: { $nin: left.map((x) => new mongoose.Types.ObjectId(x)) } })).toBe(0);
+    expect(await chunks().countDocuments({ files_id: { $nin: [...left.map((x) => new mongoose.Types.ObjectId(x)), uploading] } })).toBe(0);
+    expect(await chunks().countDocuments({ files_id: uploading })).toBe(1);
   });
 });

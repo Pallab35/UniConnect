@@ -27,7 +27,7 @@ const kind = (c) => (c.video ? 'video call' : 'voice call');
 const clock = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
 // a short-lived key put in the push, so "Decline" on the notification works without logging in
-const declineKey = (c) => jwt.sign({ call: c.id, u: c.to }, process.env.JWT_SECRET, { expiresIn: Math.ceil(ringMs() / 1000) + 20 });
+const declineKey = (c) => jwt.sign({ typ: 'decline', call: c.id, u: c.to }, process.env.JWT_SECRET, { algorithm: 'HS256', expiresIn: Math.ceil(ringMs() / 1000) + 20 });
 
 async function finish(c, reason) {
   if (!calls.has(c.id)) return;
@@ -72,7 +72,8 @@ function attach(s) {
 
   s.on('call:start', async (d, ack) => {
     try {
-      const conn = await Connection.findOne({ _id: d && d.conn, status: 'accepted', $or: [{ from: uid }, { to: uid }] });
+      if (!d || !/^[a-f0-9]{24}$/i.test(String(d.conn))) return reply(ack, { error: 'You can only call people you are connected with' });
+      const conn = await Connection.findOne({ _id: String(d.conn), status: 'accepted', $or: [{ from: uid }, { to: uid }] });
       if (!conn) return reply(ack, { error: 'You can only call people you are connected with' });
       const to = String(conn.from) === uid ? String(conn.to) : String(conn.from);
       if (busy.has(uid)) return reply(ack, { error: 'You are already in a call' });
@@ -125,6 +126,7 @@ function attach(s) {
     const c = get(d);
     if (!c || c.state !== 'live') return;
     const peer = s.id === c.fromSock ? c.toSock : s.id === c.toSock ? c.fromSock : null;
+    if (!peer || !d.data || typeof d.data !== 'object') return;
     toSock(peer, 'call:signal', { id: c.id, data: d.data });
   });
 

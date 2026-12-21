@@ -8,7 +8,12 @@ const Message = require('../../src/models/Message');
 
 useTestDb();
 
-const file = (type, bytes) => ({ name: 'notes', data: `data:${type};base64,` + Buffer.alloc(bytes, 1).toString('base64') });
+// a file of this type and size; a PDF starts like a real one (the server checks the first bytes)
+const file = (type, bytes) => {
+  const buf = Buffer.alloc(bytes, 1);
+  if (type === 'application/pdf') buf.write('%PDF-', 0, 'latin1');
+  return { name: 'notes', data: `data:${type};base64,` + buf.toString('base64') };
+};
 
 // two students who are connected, plus the connection id
 const connected = async () => {

@@ -43,7 +43,9 @@ const sweep = async () => {
   });
   await Promise.all(dead.map((f) => video.remove(f._id)));
   const live = all.filter((f) => !dead.includes(f)).map((f) => f._id);
-  const r = await db.collection('videos.chunks').deleteMany({ files_id: { $nin: live } });
+  // only chunks older than an hour: an upload still in progress has chunks but no file entry yet
+  const before = mongoose.Types.ObjectId.createFromTime(Math.floor((now - GRACE) / 1000));
+  const r = await db.collection('videos.chunks').deleteMany({ files_id: { $nin: live }, _id: { $lt: before } });
   return { files: dead.length, chunks: r.deletedCount || 0 };
 };
 

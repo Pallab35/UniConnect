@@ -54,10 +54,18 @@ describe('Login and sign-up page', () => {
     await userEvent.type(screen.getByLabelText('Full name'), 'Rahim Uddin');
     await userEvent.type(screen.getByLabelText('Username'), 'rahim');
     await userEvent.type(screen.getByLabelText('University email'), 'rahim@uni.edu');
-    await userEvent.type(screen.getByPlaceholderText('At least 6 characters'), 'secret123');
+    await userEvent.type(screen.getByPlaceholderText('At least 8 characters'), 'secret123');
     await userEvent.click(screen.getByRole('button', { name: 'Create account' }));
     const call = fetch.mock.calls.find(([url]) => url === '/api/auth/register');
     expect(JSON.parse(call[1].body)).toEqual({ name: 'Rahim Uddin', username: 'rahim', email: 'rahim@uni.edu', password: 'secret123' });
+  });
+
+  test('shows why you were signed out (suspended account) once', () => {
+    server(() => ({}));
+    sessionStorage.signedOut = 'Your account has been suspended.';
+    render(<Auth onAuth={() => {}} />);
+    expect(screen.getByText('Your account has been suspended.')).toBeInTheDocument();
+    expect(sessionStorage.signedOut).toBeUndefined();
   });
 
   test('the eye button shows and hides the password', async () => {

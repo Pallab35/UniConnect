@@ -3,7 +3,7 @@ const request = require('supertest');
 const mongoose = require('mongoose');
 const app = require('../../src/app');
 const { useTestDb } = require('../setup/db');
-const { makeUser, PNG } = require('../setup/factory');
+const { makeUser, PNG, photoBytes } = require('../setup/factory');
 const Connection = require('../../src/models/Connection');
 const { Post } = require('../../src/models');
 
@@ -12,7 +12,9 @@ const files = () => mongoose.connection.db.collection('videos.files');
 const chunks = () => mongoose.connection.db.collection('videos.chunks');
 beforeEach(async () => { await Promise.all([files().deleteMany({}), chunks().deleteMany({})]); });
 
-const PNG2 = 'data:image/png;base64,' + Buffer.from('another test image').toString('base64');
+// a second, different PNG (starts with the real PNG bytes, which the server checks)
+const PNG2_BYTES = Buffer.concat([photoBytes('png', 8), Buffer.from('another test image')]);
+const PNG2 = 'data:image/png;base64,' + PNG2_BYTES.toString('base64');
 const mp4 = () => { const b = Buffer.alloc(3000, 3); Buffer.from([0, 0, 0, 0x18]).copy(b, 0); Buffer.from('ftypisom').copy(b, 4); return b; };
 const upload = (auth) => request(app).post('/api/posts/videos').set(auth).set('Content-Type', 'video/mp4').send(mp4());
 const vid = async (auth) => ({ id: (await upload(auth)).body.id, width: 640, height: 360, duration: 4, poster: PNG });
@@ -55,7 +57,7 @@ describe('Edit post', () => {
     const p = await post(auth, { text: 'pic', image: PNG });
     const r = await edit(auth, p.body._id, { text: 'pic', image: PNG2 });
     expect(r.body.mediaV).toBe(1);
-    expect(Buffer.from((await raw(p.body._id)).image.buffer).toString()).toBe('another test image');
+    expect(Buffer.from((await raw(p.body._id)).image.buffer).equals(PNG2_BYTES)).toBe(true);
   });
 
   test('remove the photo', async () => {

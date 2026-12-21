@@ -38,11 +38,11 @@ describe('Auth middleware', () => {
   });
 
   describe('wrap()', () => {
-    test('turns an unexpected error into a 500 with its message', async () => {
+    test('turns an unexpected error into a 500 without its details', async () => {
       const res = fakeRes();
-      await wrap(async () => { throw new Error('boom'); })({}, res);
+      await wrap(async () => { throw new Error('boom: secret database detail'); })({}, res);
       expect(res.statusCode).toBe(500);
-      expect(res.body).toEqual({ error: 'boom' });
+      expect(res.body).toEqual({ error: 'Something went wrong. Please try again.' });
     });
 
     test('turns a duplicate key error into a friendly 409', async () => {

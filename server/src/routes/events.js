@@ -21,7 +21,7 @@ const evSummary = (e, uid) => {
 };
 
 router.get('/', auth, wrap(async (req, res) => {
-  const q = (req.query.q || '').trim();
+  const q = String(req.query.q || '').trim();
   const past = req.query.when === 'past';
   const today = new Date();
   today.setHours(0, 0, 0, 0);
@@ -41,7 +41,7 @@ router.get('/', auth, wrap(async (req, res) => {
 
 router.post('/', auth, wrap(async (req, res) => {
   const b = req.body;
-  const title = (b.title || '').trim();
+  const title = String(b.title || '').trim();
   const date = new Date(b.date);
   if (!title || isNaN(date)) return res.status(400).json({ error: 'A title and a valid date are required' });
   const img = b.image ? pic(b.image) : null;
@@ -49,8 +49,8 @@ router.post('/', auth, wrap(async (req, res) => {
   const e = await Event.create({
     title,
     date,
-    description: (b.description || '').trim(),
-    location: (b.location || '').trim(),
+    description: String(b.description || '').trim(),
+    location: String(b.location || '').trim(),
     createdBy: req.user._id,
     ...(img && { image: img.buf, imageType: img.type, hasImage: true })
   });

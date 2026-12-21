@@ -9,7 +9,7 @@ const push = require('../../src/utils/push');
 
 useTestDb();
 
-const sub = (n = 1) => ({ endpoint: `https://push.example.com/device-${n}`, keys: { p256dh: 'p256dh-key', auth: 'auth-key' } });
+const sub = (n = 1) => ({ endpoint: `https://fcm.googleapis.com/fcm/send/device-${n}`, keys: { p256dh: 'p256dh-key', auth: 'auth-key' } });
 const waitFor = async (fn) => {
   for (let i = 0; i < 50 && !fn(); i++) await new Promise((r) => setTimeout(r, 10));
 };

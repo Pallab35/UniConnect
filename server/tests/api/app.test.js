@@ -41,11 +41,12 @@ describe('App-wide API', () => {
     });
   });
 
-  describe('POST /api/me/update', () => {
-    test('updates allowed fields only', async () => {
+  describe('old profile routes', () => {
+    test('/api/me/update, /api/me/avatar and /api/me/cover are gone (the app uses PATCH /api/users/me)', async () => {
       const me = await makeUser({ role: 'student' });
-      const res = await request(app).post('/api/me/update').set(me.auth).send({ name: 'Updated', role: 'admin' });
-      expect(res.body.name).toBe('Updated');
+      for (const p of ['/api/me/update', '/api/me/avatar', '/api/me/cover']) {
+        expect((await request(app).post(p).set(me.auth).send({ name: 'Updated', role: 'admin' })).status).toBe(404);
+      }
       expect((await request(app).get('/api/me').set(me.auth)).body.role).toBe('student');
     });
   });

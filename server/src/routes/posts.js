@@ -2,12 +2,13 @@ const express = require('express');
 const router = express.Router();
 const { Post, Comment } = require('../models');
 const { auth, wrap, clean } = require('../middleware/auth');
-const { pic, PHOTO_MAX, POST_PHOTO_ERR, PUB, notify, pop, sendPic, shownTo, noHiddenOriginals } = require('../utils/helpers');
+const { pic, PHOTO_MAX, POST_PHOTO_ERR, PUB, notify, pop, sendPic, shownTo, noHiddenOriginals, NOT_REMOVED } = require('../utils/helpers');
 const video = require('../utils/video');
 const { removePost } = require('../utils/cleanup');
 const { editPost } = require('../utils/editPost');
 const { screen } = require('../utils/screen');
 const { rank } = require('../utils/rank');
+const { limits } = require('../security');
 
 // Adds commentCount, repostCount and "reposted" to each post. Two database queries for the
 // whole list (it used to be two queries per post, so a feed of 50 posts made 100 queries).
@@ -55,7 +56,7 @@ router.get('/feed', auth, wrap(async (req, res) => {
 // Step 1 of a video post: the app uploads the (already compressed) video file itself, as raw bytes
 // with Content-Type video/mp4 or video/webm, and gets back an id. Step 2 is POST / with video.id.
 const rawVideo = express.raw({ type: () => true, limit: video.VIDEO_MAX + 1024 });
-router.post('/videos', auth, (req, res, next) => rawVideo(req, res, (e) => {
+router.post('/videos', auth, (req, res, next) => limits().uploads(req, res, next), (req, res, next) => rawVideo(req, res, (e) => {
   if (!e) return next();
   if (e.type === 'entity.too.large') return res.status(413).json({ error: 'Videos can be up to 7 MB' });
   next(e);
@@ -69,13 +70,17 @@ router.post('/videos', auth, (req, res, next) => rawVideo(req, res, (e) => {
   res.json({ id, size: buf.length });
 }));
 
+// a post a moderator removed: nobody but staff can open it, its comments included
+const removedFor = (p, user) => p.flagged && p.reviewed && user.role === 'student';
+
 const num = (v, max) => Math.min(max, Math.max(0, Number(v) || 0));
 
 router.post('/', auth, wrap(async (req, res) => {
-  const text = (req.body.text || '').trim();
+  const text = String(req.body.text || '').trim();
+  if (text.length > 1000) return res.status(400).json({ error: 'Posts can be up to 1000 characters' });
   const img = req.body.image ? pic(req.body.image, PHOTO_MAX) : null;
   if (req.body.image && !img) return res.status(400).json({ error: POST_PHOTO_ERR });
-  const v = req.body.video;
+  const v = req.body.video && typeof req.body.video === 'object' ? req.body.video : null;
   if (v && img) return res.status(400).json({ error: 'A post can have a photo or a video, not both' });
   let vid = null;
   let poster = null;
@@ -117,11 +122,11 @@ router.get('/:id', auth, wrap(async (req, res) => {
   res.json(await withCounts(p, req.user._id));
 }));
 
-router.get('/:id/image', sendPic(Post, 'image', 'imageType', true)); // a post's photo never changes
-router.get('/:id/poster', sendPic(Post, 'poster', 'posterType', true));
+router.get('/:id/image', sendPic(Post, 'image', 'imageType', true, NOT_REMOVED)); // a post's photo never changes
+router.get('/:id/poster', sendPic(Post, 'poster', 'posterType', true, NOT_REMOVED));
 router.get('/:id/video', wrap(async (req, res) => {
   if (!video.oid(req.params.id)) return res.sendStatus(404);
-  const p = await Post.findById(req.params.id).select('+video').lean();
+  const p = await Post.findOne({ _id: req.params.id, ...NOT_REMOVED }).select('+video').lean();
   if (!p || !p.video) return res.sendStatus(404);
   return video.stream(req, res, p.video);
 }));
@@ -136,7 +141,7 @@ router.delete('/:id', auth, wrap(async (req, res) => {
 
 router.post('/:id/react', auth, wrap(async (req, res) => {
   const p = await Post.findById(req.params.id);
-  if (!p) return res.sendStatus(404);
+  if (!p || removedFor(p, req.user)) return res.sendStatus(404);
   const on = p.likes.some((i) => String(i) === String(req.user._id));
   on ? p.likes.pull(req.user._id) : (p.likes.push(req.user._id), await notify(p.author, req.user._id, 'like', p._id));
   await p.save();
@@ -147,6 +152,7 @@ router.post('/:id/repost', auth, wrap(async (req, res) => {
   const p = await Post.findById(req.params.id);
   if (!p) return res.sendStatus(404);
   const on = p.repostedBy && p.repostedBy.some((b) => String(b) === String(req.user._id));
+  if (p.flagged && !on) return res.sendStatus(404); // hidden or removed posts cannot be shared (undoing is fine)
   if (on) {
     p.repostedBy.pull(req.user._id);
     await Post.deleteMany({ repostOf: p._id, author: req.user._id });
@@ -160,14 +166,16 @@ router.post('/:id/repost', auth, wrap(async (req, res) => {
 }));
 
 router.get('/:id/comments', auth, wrap(async (req, res) => {
-  const f = { post: req.params.id, ...shownTo(req.user._id) };
+  const p = await Post.findById(req.params.id).select('flagged reviewed');
+  if (!p || removedFor(p, req.user)) return res.sendStatus(404);
+  const f = { post: p._id, ...shownTo(req.user._id) };
   res.json(await Comment.find(f).sort('createdAt').populate('author', PUB));
 }));
 
 router.post('/:id/comments', auth, wrap(async (req, res) => {
   const p = await Post.findById(req.params.id);
   const text = String(req.body.text || '').trim().slice(0, 500);
-  if (!p || !text) return res.status(400).json({ error: 'Invalid comment' });
+  if (!p || !text || removedFor(p, req.user)) return res.status(400).json({ error: 'Invalid comment' });
   let parent = null;
   if (req.body.parent) {
     parent = await Comment.findById(req.body.parent);
@@ -204,7 +212,11 @@ router.delete('/comments/:cid', auth, wrap(async (req, res) => {
 }));
 
 router.post('/:id/report', auth, wrap(async (req, res) => {
-  const p = await Post.findByIdAndUpdate(req.params.id, { $push: { reports: { by: req.user._id, reason: req.body.reason || '' } }, $set: { reviewed: false } });
+  // one report per person per post (reporting again changes nothing)
+  const p = await Post.findOneAndUpdate(
+    { _id: req.params.id, 'reports.by': { $ne: req.user._id } },
+    { $push: { reports: { by: req.user._id, reason: String(req.body.reason || '').slice(0, 200), at: new Date() } }, $set: { reviewed: false } },
+  );
   if (p && !p.aiAt) screen(Post, p, false); // reported but never checked: ask the AI too
   res.json({ ok: true });
 }));

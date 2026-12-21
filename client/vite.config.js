@@ -11,6 +11,7 @@ export default defineConfig({
   worker: { format: 'es' },
   build: {
     target: 'es2020',
+    cssMinify: 'esbuild', // same CSS output as before the Vite 8 update
     // the photo and video converters are big, but only downloaded the first time someone needs them
     chunkSizeWarningLimit: 4000,
     rollupOptions: {
@@ -29,7 +30,7 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: './src/test/setup.js',
     css: false,
-    poolOptions: { forks: { execArgv: nodeStorageOff } },
+    execArgv: nodeStorageOff,
     fileParallelism: false, // one file at a time keeps the output in order
     coverage: { include: ['src/**/*.{js,jsx}'], exclude: ['src/test/**', 'src/main.jsx', 'src/**/*.test.{js,jsx}'], reporter: ['text', 'html'] }
   }

@@ -80,7 +80,7 @@ The client dev server forwards `/api` to `http://localhost:5000`.
 | Variable | Required | What it is |
 | --- | --- | --- |
 | `MONGO_URI` | yes | MongoDB connection string |
-| `JWT_SECRET` | yes | Any long random string used to sign login tokens |
+| `JWT_SECRET` | yes | A long random string (48+ characters) used to sign login tokens. Make one with `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"`. The live server refuses to start with a missing or example value. Changing it logs everyone out. |
 | `PORT` | no | API port, default `5000` |
 | `GOOGLE_CLIENT_ID` | no | OAuth **Web** client ID for Google sign-in. Add `http://localhost:5173` under *Authorized JavaScript origins*. The button is hidden until this is set. |
 | `GOOGLE_ALLOWED_DOMAINS` | no | Comma-separated email domains allowed to sign in with Google, e.g. `northsouth.edu` |
@@ -90,6 +90,10 @@ The client dev server forwards `/api` to `http://localhost:5000`.
 | `GEMINI_TIMEOUT_MS` | no | How long to wait for Gemini, default `30000` |
 | `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` | no | Keys for push notifications. Create them once with `npm run vapid` inside `server/` (writes them into `server/.env`). Without them push is off. |
 | `VAPID_SUBJECT` | no | Contact for the push services, default `mailto:admin@uniconnect.app` |
+| `CLIENT_ORIGIN` | no | Extra website addresses allowed to use the API, comma separated (only needed if the client is hosted somewhere else) |
+| `TRUST_PROXY` | no | Number of proxies in front of the server, used to find each visitor's real address for the request limits. Default `3` on Render, `1` in other production setups, `0` locally |
+| `BCRYPT_ROUNDS` | no | Password hashing strength, default `12` |
+| `RATE_LOGIN_PER_15MIN` and other `RATE_*` | no | Request limits, see `server/src/security.js` |
 | `TURN_URL` / `TURN_USERNAME` / `TURN_CREDENTIAL` | no | A TURN server for calls between networks that block direct connections (some mobile data and campus Wi-Fi). Calls use free Google STUN servers without it. |
 
 When the server starts it prints one line about AI moderation: `ACTIVE`, `BUSY`, `NOT WORKING` (with the reason) or `OFF`.
@@ -98,13 +102,31 @@ When the server starts it prints one line about AI moderation: `ACTIVE`, `BUSY`,
 
 In MongoDB (for example Atlas > Browse Collections > `users`), set your user's `role` to `admin`. After that, invite other admins and moderators from the Admin panel.
 
+## Security
+
+What protects the app (details in `server/src/security.js` and `server/src/middleware/auth.js`):
+
+- **Logins:** passwords hashed with bcrypt (12 rounds, older hashes upgraded at the next login), at least 8 characters. Login tokens are signed with HS256 only and last 7 days. Wrong passwords are limited (10 per 15 minutes per account and network, 50 per account), and a wrong username answers exactly like a wrong password.
+- **Log out on all devices** (account menu) and **Suspend** (Admin panel > Admin invitations) end every login of that person at once, including open chats and calls. Suspended people cannot log in, be messaged or get notifications.
+- **Every route checks who you are:** only the owner (or staff) can delete things, only the two people in a chat can read it or download its files, admin and moderator routes check the role, and Socket.IO checks the login on connect.
+- **Request data is cleaned:** `$` and `.` keys are removed from JSON (no NoSQL injection), the address query is read as plain text, ids are checked, and text has length limits.
+- **Uploads:** photos, videos and chat files are checked by their first bytes, not just their name or type, and size. Files are sent with `nosniff` and a sandbox policy so a file can never run as a page.
+- **Headers:** Helmet with a Content Security Policy (only the app's own scripts and Google sign-in, the one inline script allowed by its SHA-256 fingerprint, no framing), HSTS on the live site, and a Permissions-Policy that allows the camera and microphone only for this site.
+- **CORS:** only the app's own address (plus `CLIENT_ORIGIN`, and localhost during development).
+- **Limits:** 120 changes per minute per person, 1500 reads per minute, 20 sign-ups per hour and 30 video uploads per hour per network; scripts flooding Socket.IO are disconnected.
+- **Push:** subscriptions are accepted only for the real push services (Google, Mozilla, Apple, Microsoft), so the server cannot be pointed at other addresses.
+- **Errors:** the browser gets a short message, never a stack trace or database error. Details go to the server log.
+- `npm audit` reports no known vulnerabilities in the server or client packages.
+
+No app is unbreakable. Keep secrets only in `server/.env` and the host's environment settings (never in the code or screenshots), change them if they leak, and keep packages up to date with `npm audit`.
+
 ## Deploy (one Render web service)
 
 The server also serves the built client, so the whole app runs on one address.
 
 - Build command: `npm run build` (installs both parts and builds `client/dist`)
 - Start command: `npm start`
-- Environment variables: the same ones as `server/.env` (at least `MONGO_URI` and `JWT_SECRET`)
+- Environment variables: the same ones as `server/.env` (at least `MONGO_URI` and a long random `JWT_SECRET`)
 - In MongoDB Atlas, allow access from `0.0.0.0/0`. For Google sign-in, add the live URL to the OAuth client's *Authorized JavaScript origins*.
 - Put the Atlas cluster in the same region as the Render service (for example both in Singapore). Every page asks the database several times, so a far-away database adds delay to everything.
 
@@ -120,7 +142,8 @@ server/src
   socket.js         Socket.IO: presence, chat, live events
   calls.js          Voice/video calls: ringing and WebRTC signaling over Socket.IO
   utils/push.js     Web Push notifications (VAPID)
-  middleware/       JWT auth and role checks
+  security.js       Security headers (CSP), CORS, request limits, request clean-up, error answers
+  middleware/       JWT auth, suspended accounts and role checks
   models/           Mongoose schemas (User, Post, Comment, Event, Team, LostItem, HelpRequest, Message, ...)
   routes/           auth, users, posts, events, teams, lostfound, help, chat, notifications, badges, moderation, admin
   utils/ai.js       Gemini client, prompt, model fallback, status

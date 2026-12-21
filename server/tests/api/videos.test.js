@@ -3,7 +3,7 @@ const request = require('supertest');
 const mongoose = require('mongoose');
 const app = require('../../src/app');
 const { useTestDb } = require('../setup/db');
-const { makeUser, PNG } = require('../setup/factory');
+const { makeUser, PNG, photo } = require('../setup/factory');
 const { Post, Notification } = require('../../src/models');
 const { VIDEO_MAX } = require('../../src/utils/video');
 
@@ -237,13 +237,13 @@ describe('Video posts', () => {
 describe('Post photos are 500 KB at most', () => {
   test('a 500 KB photo is accepted', async () => {
     const { auth } = await makeUser();
-    const img = 'data:image/jpeg;base64,' + Buffer.alloc(500 * 1024).toString('base64');
+    const img = photo('jpeg', 500 * 1024);
     expect((await request(app).post('/api/posts').set(auth).send({ image: img })).status).toBe(200);
   });
 
   test('a bigger photo is refused (400)', async () => {
     const { auth } = await makeUser();
-    const img = 'data:image/jpeg;base64,' + Buffer.alloc(500 * 1024 + 1).toString('base64');
+    const img = photo('jpeg', 500 * 1024 + 1);
     const res = await request(app).post('/api/posts').set(auth).send({ image: img });
     expect(res.status).toBe(400);
     expect(res.body.error).toMatch(/500 KB/);
@@ -252,7 +252,7 @@ describe('Post photos are 500 KB at most', () => {
   test('GIF and AVIF photos are accepted now', async () => {
     const { auth } = await makeUser();
     for (const t of ['gif', 'avif']) {
-      const res = await request(app).post('/api/posts').set(auth).send({ image: `data:image/${t};base64,` + Buffer.from('x').toString('base64') });
+      const res = await request(app).post('/api/posts').set(auth).send({ image: photo(t) });
       expect(res.status).toBe(200);
       const img = await request(app).get(`/api/posts/${res.body._id}/image`);
       expect(img.headers['content-type']).toBe('image/' + t);

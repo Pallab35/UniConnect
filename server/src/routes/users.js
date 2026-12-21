@@ -10,7 +10,7 @@ router.get(
   "/search",
   auth,
   wrap(async (req, res) => {
-    const q = (req.query.q || "").trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const q = String(req.query.q || "").trim().slice(0, 100).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     if (!q) return res.json([]);
     const rx = new RegExp(q, "i");
     res.json(
@@ -103,7 +103,7 @@ router.get(
   wrap(async (req, res) => {
     const u = await User.findOne({
       username: req.params.username.toLowerCase(),
-    }).select("-password -email");
+    }).select("-password -email -seen -lastActive -tokenV -banReason -bannedAt"); // private: last visits and account security
     if (!u) return res.status(404).json({ error: "User not found" });
     // ?summary=1 (home page side card): just the numbers, without loading every post
     if (req.query.summary) {
@@ -131,13 +131,14 @@ router.patch(
     const arr = (a) =>
       Array.isArray(a)
         ? a
-            .map((x) => String(x).trim())
+            .map((x) => String(x).trim().slice(0, 40))
             .filter(Boolean)
             .slice(0, 12)
         : undefined;
-    for (const k of ["name", "bio", "department", "location", "education"])
+    const MAX = { name: 80, bio: 500, department: 100, location: 100, education: 150 };
+    for (const k of Object.keys(MAX))
       if (typeof b[k] === "string" && (k !== "name" || b[k].trim()))
-        req.user[k] = b[k].trim();
+        req.user[k] = b[k].trim().slice(0, MAX[k]);
     if (arr(b.skills)) req.user.skills = arr(b.skills);
     if (arr(b.interests)) req.user.interests = arr(b.interests);
     if (typeof b.openToCollab === "boolean")
@@ -169,6 +170,7 @@ router.post(
   "/:id/follow",
   auth,
   wrap(async (req, res) => {
+    if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ error: "Invalid user" });
     const target = await User.findById(req.params.id);
     if (!target || String(target._id) === String(req.user._id))
       return res.status(400).json({ error: "Invalid user" });

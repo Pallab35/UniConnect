@@ -1,16 +1,23 @@
 const http = require('http');
-const jwt = require('jsonwebtoken');
 const { Server } = require('socket.io');
 const Connection = require('./models/Connection');
 const Message = require('./models/Message');
 const User = require('./models/User');
 const calls = require('./calls');
+const { userFor } = require('./middleware/auth');
+const { originAllowed } = require('./security');
 
 let io;
 const online = new Map(); // user id -> number of open tabs
 const emit = (userId, event, data) => io?.to(String(userId)).emit(event, data);
 const isOnline = (id) => online.has(String(id));
 const broadcast = (event, data) => io?.emit(event, data);
+// moderators and admins only (the review queue and admin panel refresh themselves)
+const STAFF = 'staff';
+const toStaff = (event, data) => io?.to(STAFF).emit(event, data);
+const setStaff = (uid, on) => { if (io) io.in(String(uid))[on ? 'socketsJoin' : 'socketsLeave'](STAFF); };
+// closes every open app of this person (banned, or logged out everywhere)
+const kick = (uid) => io?.in(String(uid)).disconnectSockets(true);
 const seen = (uid) => User.updateOne({ _id: uid }, { lastActive: new Date() }).catch(() => {});
 const friends = (uid) => Connection.find({ status: 'accepted', $or: [{ from: uid }, { to: uid }] });
 const otherOf = (c, uid) => (String(c.from) === uid ? c.to : c.from);
@@ -24,10 +31,16 @@ const isActive = (id) => {
 function install(app) {
   app.listen = (...args) => {
     const server = http.createServer(app);
-    io = new Server(server, { cors: { origin: true } });
-    io.use((s, next) => {
+    io = new Server(server, {
+      cors: { origin: (o, cb) => cb(null, originAllowed(o)) },
+      maxHttpBufferSize: 256 * 1024, // call set-up messages are small; nothing big goes over the socket
+    });
+    io.use(async (s, next) => {
       try {
-        s.userId = String(jwt.verify(s.handshake.auth.token, process.env.JWT_SECRET).id);
+        const r = await userFor(s.handshake.auth && s.handshake.auth.token);
+        if (!r.user) return next(new Error(r.error));
+        s.userId = String(r.user._id);
+        s.staff = r.user.role !== 'student';
         next();
       } catch {
         next(new Error('Please log in'));
@@ -36,6 +49,15 @@ function install(app) {
     calls.init(io, isActive);
     io.on('connection', async (s) => {
       const uid = s.userId;
+      // a script sending hundreds of messages a second is disconnected
+      let count = 0;
+      let since = Date.now();
+      s.use((packet, go) => {
+        if (Date.now() - since > 10000) { since = Date.now(); count = 0; }
+        if (++count > 300) return s.disconnect(true);
+        go();
+      });
+      if (s.staff) s.join(STAFF);
       s.visible = s.handshake.auth.visible !== false;
       s.on('visible', (v) => { s.visible = !!v; });
       calls.attach(s);
@@ -58,7 +80,8 @@ function install(app) {
       }
       s.on('typing', async (d) => {
         try {
-          const c = await Connection.findOne({ _id: d.id, status: 'accepted', $or: [{ from: uid }, { to: uid }] });
+          if (!d || !/^[a-f0-9]{24}$/i.test(String(d.id))) return;
+          const c = await Connection.findOne({ _id: String(d.id), status: 'accepted', $or: [{ from: uid }, { to: uid }] });
           if (c) emit(otherOf(c, uid), 'typing', { id: d.id, on: !!d.on });
         } catch {}
       });
@@ -77,4 +100,4 @@ function install(app) {
   };
 }
 
-module.exports = { install, emit, isOnline, isActive, broadcast };
+module.exports = { install, emit, isOnline, isActive, broadcast, toStaff, setStaff, kick };

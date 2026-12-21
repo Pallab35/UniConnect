@@ -1,3 +1,12 @@
+// The login stopped working (suspended, or "log out everywhere"): forget it and show the login page
+// with the reason. Wrong passwords on the login page itself are not a reason to sign out.
+const LOGIN_PAGES = /^\/auth\/(login|register|google)/;
+export const signOut = (msg) => {
+  delete localStorage.token;
+  try { sessionStorage.signedOut = msg || ''; } catch { /* private mode */ }
+  if (import.meta.env.MODE !== 'test') window.location.reload();
+};
+
 export const api = async (path, method = 'GET', body) => {
   const r = await fetch('/api' + path, {
     method,
@@ -8,7 +17,10 @@ export const api = async (path, method = 'GET', body) => {
     body: body && JSON.stringify(body)
   });
   const d = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(d.error || 'Something went wrong');
+  if (!r.ok) {
+    if (localStorage.token && !LOGIN_PAGES.test(path) && (d.banned || r.status === 401)) signOut(d.banned ? d.error : '');
+    throw Object.assign(new Error(d.error || 'Something went wrong'), { status: r.status, banned: !!d.banned });
+  }
   return d;
 };
 

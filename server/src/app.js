@@ -17,53 +17,40 @@ const badgeRoutes = require("./routes/badges");
 const notificationRoutes = require("./routes/notifications");
 const moderationRoutes = require("./routes/moderation");
 const { auth, wrap, clean } = require("./middleware/auth");
-const { PUB, sendPic } = require("./utils/helpers");
+const { PUB } = require("./utils/helpers");
+const security = require("./security");
+
+const CLIENT = path.join(__dirname, "..", "..", "client", "dist");
 
 const app = express();
 app.disable("x-powered-by");
+// The live site sits behind the host's proxies, which pass on the visitor's real address (used by the
+// rate limits). Render has 3 in front of the app; TRUST_PROXY changes the number (0 = none).
+app.set("trust proxy", Number(process.env.TRUST_PROXY ?? (process.env.RENDER ? 3 : security.PROD() ? 1 : 0)));
+// ?a[b]=c stays the plain text "a[b]" instead of becoming an object a database query could misread
+app.set("query parser", "simple");
+app.use(security.headers(path.join(CLIENT, "index.html")));
+app.use(security.permissions);
 // gzip/brotli every text response (pages, scripts, styles, JSON): about 4 times fewer bytes to download.
 // Photos are already compressed, so they are sent as they are.
 // The video converter (a 31 MB .wasm file, see client/src/utils/ffmpegWork.js) is sent as it is:
 // squeezing it on every download would keep the small free server busy for many seconds.
 app.use(compression({ threshold: 1024, filter: (req, res) => !/\.wasm$/.test(req.path) && compression.filter(req, res) }));
-app.use(cors({ origin: true, credentials: true }));
+app.use(cors(security.corsOptions));
 // tiny, no database: for an uptime monitor that keeps the free server awake (see README)
 app.get("/api/health", (req, res) => res.set("Cache-Control", "no-store").json({ ok: true }));
 app.use(express.json({ limit: "2mb" }));
 app.use(cookieParser());
+app.use(security.sanitize);
+// request limits: password guessing, sign-up floods and scripts sending thousands of requests
+const limits = security.limits();
+app.use("/api/auth", limits.auth);
+app.use("/api", limits.writes, limits.reads);
 
 app.get("/api/me", auth, (req, res) => res.json(clean(req.user))); // never send the password hash or photo bytes
-app.post("/api/me/update", auth, async (req, res) => {
-  const allowed = ["name", "bio", "skills", "openToCollab", "social"];
-  const updates = {};
-  for (const k of allowed)
-    if (req.body[k] !== undefined) updates[k] = req.body[k];
-  const u = await User.findByIdAndUpdate(
-    req.user._id,
-    { $set: updates },
-    { new: true, runValidators: true },
-  ).select(PUB);
-  res.json(u);
-});
-app.post("/api/me/avatar", auth, async (req, res) => {
-  const u = await User.findByIdAndUpdate(
-    req.user._id,
-    { image: req.body.image, hasAvatar: true, avatarV: Date.now() },
-    { new: true },
-  ).select(PUB);
-  res.json(u);
-});
-app.post("/api/me/cover", auth, async (req, res) => {
-  const u = await User.findByIdAndUpdate(
-    req.user._id,
-    { cover: req.body.cover, hasCover: true, coverV: Date.now() },
-    { new: true },
-  ).select(PUB);
-  res.json(u);
-});
-
 // Real time: after any change that succeeds, tell every open app what changed
 // (area + id only, never content) so pages can refresh themselves.
+const STAFF_AREAS = new Set(["mod", "reports", "admin", "invites"]);
 const QUIET = new Set(["auth", "badges", "chat", "notifications", "me", "photo", "push", "calls"]);
 app.use("/api", (req, res, next) => {
   if (req.method === "GET") return next();
@@ -72,7 +59,12 @@ app.use("/api", (req, res, next) => {
     const parts = req.originalUrl.split("?")[0].split("/").filter(Boolean).slice(1); // drop "api"
     if (!parts.length || QUIET.has(parts[0])) return;
     const id = parts.find((p) => /^[a-f0-9]{24}$/i.test(p)) || null;
-    require("./socket").broadcast("live", { area: parts[0], id, path: parts.join("/"), method: req.method, by: req.user ? String(req.user._id) : null });
+    const socket = require("./socket");
+    // reports and moderation only go to moderators and admins, and never say who reported
+    if (STAFF_AREAS.has(parts[0]) || /(^|\/)report(\/|$)/.test(parts.join("/"))) {
+      return socket.toStaff("live", { area: parts[0], id, path: parts.join("/"), method: req.method, by: null });
+    }
+    socket.broadcast("live", { area: parts[0], id, path: parts.join("/"), method: req.method, by: req.user ? String(req.user._id) : null });
   });
   next();
 });
@@ -94,8 +86,9 @@ app.use("/api", moderationRoutes);
 app.use("/api", require("./routes/admin"));
 
 app.get("/api/search", auth, wrap(async (req, res) => {
-  const { q, type, limit } = req.query;
-  if (!q || q.length < 2) return res.json([]);
+  const q = typeof req.query.q === "string" ? req.query.q.trim().slice(0, 100) : "";
+  const { type, limit } = req.query;
+  if (q.length < 2) return res.json([]);
   const r = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
   const lim = Math.min(Number(limit) || 10, 20);
   if (type === "users") {
@@ -134,14 +127,8 @@ app.get("/api/search", auth, wrap(async (req, res) => {
   res.json({ users, posts, events });
 }));
 
-app.use("/uploads", express.static(path.join(__dirname, "..", "uploads")));
-app.get("/api/photo/:collection/:id", async (req, res) =>
-  sendPic(req, res, req.params.collection, req.params.id),
-);
-
 // Production: serve the built React app (client/dist) from this same server,
 // so the site, the API and Socket.IO all live on one address.
-const CLIENT = path.join(__dirname, "..", "..", "client", "dist");
 if (require("fs").existsSync(path.join(CLIENT, "index.html"))) {
   app.use(express.static(CLIENT, {
     index: false,
@@ -159,5 +146,9 @@ if (require("fs").existsSync(path.join(CLIENT, "index.html"))) {
     res.set("Cache-Control", "no-cache").sendFile(path.join(CLIENT, "index.html")));
   console.log("Serving the client from client/dist");
 }
+
+// unknown API paths and anything that went wrong: a short JSON answer, never a stack trace
+app.use("/api", (req, res) => res.status(404).json({ error: "Not found" }));
+app.use(security.errors);
 
 module.exports = app;

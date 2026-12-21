@@ -95,6 +95,7 @@ export function SharedPost({ s, close }) {
     window.dispatchEvent(new CustomEvent('post:open', { detail: s.post }));
     if (close) close(); // the chat pop-up closes so the post can be seen
   };
+  if (s.gone) return <span className="ch-share gone">This post was deleted</span>;
   return (
     <button type="button" className="ch-share" onClick={openPost} aria-label={`Open post by ${s.name}`}>
       {pic && (
@@ -107,7 +108,6 @@ export function SharedPost({ s, close }) {
         <b>{s.name}</b>
         <span className="ch-share-user">@{s.username}</span>
         <span className="ch-share-text">{s.text || (s.hasVideo ? 'Video post' : s.hasImage ? 'Photo post' : 'Post')}</span>
-        <span className="ch-share-go">Open post</span>
       </span>
     </button>
   );

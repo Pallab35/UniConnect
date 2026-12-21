@@ -17,6 +17,7 @@ app.listen(PORT, () => {
   // prints "[AI] Gemini moderation: ACTIVE / OFF / NOT WORKING", then checks recent unchecked posts
   const screening = require("./utils/screen");
   const models = [[Post, true], [Comment, false]];
-  screening.retryLoop(models); // re-checks posts Gemini was too busy for, every 2 minutes
+  screening.retryLoop(models);
+  require("./utils/cleanup").start(); // removes video files no post uses, now and every 6 hours // re-checks posts Gemini was too busy for, every 2 minutes
   require("./utils/ai").startupCheck().then(() => screening.backfill(models)).catch((e) => console.error("[AI]", e.message));
 });

@@ -4,6 +4,7 @@ const { Post, Comment } = require('../models');
 const { auth, wrap, clean } = require('../middleware/auth');
 const { pic, PHOTO_MAX, POST_PHOTO_ERR, PUB, notify, pop, sendPic, shownTo, noHiddenOriginals } = require('../utils/helpers');
 const video = require('../utils/video');
+const { removePost } = require('../utils/cleanup');
 const { screen } = require('../utils/screen');
 const { rank } = require('../utils/rank');
 
@@ -120,7 +121,7 @@ router.delete('/:id', auth, wrap(async (req, res) => {
   const p = await Post.findById(req.params.id).select('+video');
   if (!p) return res.sendStatus(404);
   if (String(p.author) !== String(req.user._id) && req.user.role === 'student') return res.status(403).json({ error: 'Not allowed' });
-  await Promise.all([p.deleteOne(), Comment.deleteMany({ post: p._id }), p.video && video.remove(p.video)]);
+  await removePost(p); // its photo, video, comments, reposts and notifications too
   res.json({ ok: true });
 }));
 

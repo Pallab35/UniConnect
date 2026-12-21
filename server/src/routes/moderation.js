@@ -5,7 +5,7 @@ const { auth, wrap, clean, role } = require('../middleware/auth');
 const { PUB, pic, notify } = require('../utils/helpers');
 const { screen } = require('../utils/screen');
 const { getStatus, MATCH_AT } = require('../utils/ai');
-const { remove: removeVideo } = require('../utils/video');
+const { removePost } = require('../utils/cleanup');
 
 // Moderator queue: reported posts plus anything the AI check held back.
 const AUTHOR = 'name username hasAvatar avatarV';
@@ -110,11 +110,9 @@ router.post('/admin/comments/:id/hide', auth, role('admin'), wrap(async (req, re
 }));
 
 router.delete('/admin/posts/:id', auth, role('admin'), wrap(async (req, res) => {
-  const p = await Post.findByIdAndDelete(req.params.id).select('+video');
+  const p = await Post.findById(req.params.id).select('+video');
   if (!p) return res.sendStatus(404);
-  if (p.video) await removeVideo(p.video);
-  await Comment.deleteMany({ post: p._id });
-  await Notification.deleteMany({ post: p._id });
+  await removePost(p); // its photo, video, comments, reposts and notifications too
   res.json({ ok: true });
 }));
 

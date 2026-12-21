@@ -13,7 +13,7 @@ const schema = new Schema({
   read: { type: Boolean, default: false },
   // a post shared from the feed: a small copy for the card, the post opens when tapped
   share: {
-    type: new Schema({ post: { type: Schema.Types.ObjectId, ref: 'Post' }, name: String, username: String, text: String, hasImage: Boolean, hasVideo: Boolean }, { _id: false }),
+    type: new Schema({ post: { type: Schema.Types.ObjectId, ref: 'Post' }, name: String, username: String, text: String, hasImage: Boolean, hasVideo: Boolean, gone: Boolean }, { _id: false }), // gone: the post was deleted
     default: undefined,
   },
   call: { type: { video: Boolean, secs: Number, missed: Boolean }, default: undefined }, // a call log line in the chat

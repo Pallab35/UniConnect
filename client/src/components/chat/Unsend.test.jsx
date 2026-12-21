@@ -1,5 +1,5 @@
 import { describe, test, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, act } from '@testing-library/react';
+import { render, screen, fireEvent, act, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 // fake socket: tests fire server events by name
@@ -31,7 +31,7 @@ describe('Unsending a chat message', () => {
     render(<Thread c={c} me={me} open={() => {}} back={() => {}} close={() => {}} />);
     const mine = await screen.findByText('See you at 5');
     fireEvent.contextMenu(mine.closest('.ch-msg')); // right-click or long-press
-    await userEvent.click(screen.getByRole('button', { name: 'Unsend' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Unsend' }));
     expect(screen.queryByText('See you at 5')).not.toBeInTheDocument();
     expect(screen.getByText('You unsent a message')).toBeInTheDocument();
     expect(api).toHaveBeenCalledWith('/chat/c1/messages/m2', 'DELETE');
@@ -41,8 +41,17 @@ describe('Unsending a chat message', () => {
     render(<Thread c={c} me={me} open={() => {}} back={() => {}} close={() => {}} />);
     const theirs = await screen.findByText('Hi there');
     fireEvent.contextMenu(theirs.closest('.ch-msg'));
-    expect(screen.getByRole('button', { name: 'Copy' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Unsend' })).not.toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: 'Copy' })).toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: 'Unsend' })).not.toBeInTheDocument();
+  });
+
+  test('the menu lifts a copy of the message and reacting closes it', async () => {
+    render(<Thread c={c} me={me} open={() => {}} back={() => {}} close={() => {}} />);
+    fireEvent.contextMenu((await screen.findByText('Hi there')).closest('.ch-msg'));
+    expect(screen.getAllByText('Hi there')).toHaveLength(2); // the real bubble (hidden) and the lifted copy
+    await userEvent.click(screen.getByRole('button', { name: 'React \u2764\uFE0F' }));
+    expect(api).toHaveBeenCalledWith('/chat/c1/messages/m1/react', 'POST', { emoji: '\u2764\uFE0F' });
+    await waitFor(() => expect(screen.queryByRole('group', { name: 'React' })).not.toBeInTheDocument());
   });
 
   test('when they unsend, the message turns into a placeholder straight away', async () => {
@@ -58,7 +67,7 @@ describe('Unsending a chat message', () => {
       : Promise.resolve(url.endsWith('/messages') ? msgs : { ok: true })));
     render(<Thread c={c} me={me} open={() => {}} back={() => {}} close={() => {}} />);
     fireEvent.contextMenu((await screen.findByText('See you at 5')).closest('.ch-msg'));
-    await userEvent.click(screen.getByRole('button', { name: 'Unsend' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Unsend' }));
     expect(await screen.findByText('You can only unsend your own messages')).toBeInTheDocument();
     expect(screen.getByText('See you at 5')).toBeInTheDocument();
   });

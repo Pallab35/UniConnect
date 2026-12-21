@@ -30,3 +30,12 @@ describe('A post shared in chat', () => {
     expect(close).toHaveBeenCalled();
   });
 });
+
+describe('A shared post that was deleted', () => {
+  test('says so instead of showing the old card', () => {
+    render(<SharedPost s={{ ...share, gone: true }} />);
+    expect(screen.getByText('This post was deleted')).toBeInTheDocument();
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+    expect(document.querySelector('img')).toBeNull();
+  });
+});

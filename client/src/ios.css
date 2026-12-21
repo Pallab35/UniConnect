@@ -315,21 +315,99 @@ html.kb-open[data-theme] .tabs, html.kb-open[data-theme] .ch-fab:not(.on) { visi
   html[data-theme] .hf-chip > span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 }
 
-/* ---------- chat: unsend ---------- */
-.ch-picker { align-items: center; flex-wrap: wrap; justify-content: flex-end; max-width: calc(100vw - 24px); }
-.ch-picker :is(.ch-copy, .ch-unsend):not(#_) {
-  font: 600 15px/1 var(--i-font, inherit); color: var(--i-blue); padding: 8px 12px; margin-left: 4px;
-  border-radius: 99px; border-left: 0.5px solid var(--i-sep, rgba(60, 60, 67, 0.29));
+/* ---------- chat: message menu (long-press / right-click) and unsend ---------- */
+.ch-ctx {
+  position: fixed; inset: 0; z-index: 3000; /* above the chat panel (1100) */ background: rgba(0, 0, 0, 0.28);
+  -webkit-backdrop-filter: blur(18px) saturate(1.4); backdrop-filter: blur(18px) saturate(1.4);
+  animation: ch-ctx-in 0.2s ease both;
 }
-.ch-picker .ch-copy:not(#_):hover { background: var(--i-fill); }
-.ch-picker .ch-unsend:not(#_) {
-  font: 600 15px/1 var(--i-font, inherit); color: var(--i-red, #ff3b30); padding: 8px 12px; margin-left: 4px;
-  border-radius: 99px; border-left: 0.5px solid var(--i-sep, rgba(60, 60, 67, 0.29));
+html[data-theme='dark'] .ch-ctx { background: rgba(0, 0, 0, 0.5); }
+.ch-ctx.out { animation: ch-ctx-out 0.16s ease both; }
+@keyframes ch-ctx-in { from { opacity: 0; } }
+@keyframes ch-ctx-out { to { opacity: 0; } }
+.ch-ctx-stack {
+  position: absolute; display: flex; flex-direction: column; align-items: flex-start; gap: 8px;
+  max-width: calc(100vw - 16px); transform-origin: left center;
+  animation: ch-ctx-pop 0.42s var(--m-spring, cubic-bezier(0.34, 1.56, 0.64, 1)) both;
 }
-.ch-picker .ch-unsend:not(#_):hover { background: rgba(255, 59, 48, 0.12); }
+.ch-ctx-stack.me { align-items: flex-end; transform-origin: right center; }
+.ch-ctx.out .ch-ctx-stack { animation: ch-ctx-shrink 0.16s ease both; }
+@keyframes ch-ctx-pop { from { transform: scale(0.9); opacity: 0; } }
+@keyframes ch-ctx-shrink { to { transform: scale(0.92); opacity: 0; } }
+
+/* reaction bar */
+.ch-ctx-emoji {
+  display: flex; gap: 2px; padding: 5px 6px; border-radius: 99px; background: var(--i-glass-solid);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.18), inset 0 0.5px 0 rgba(255, 255, 255, 0.5);
+}
+html[data-theme='dark'] .ch-ctx-emoji { background: rgba(44, 44, 46, 0.96); box-shadow: 0 8px 28px rgba(0, 0, 0, 0.5), inset 0 0.5px 0 rgba(255, 255, 255, 0.12); }
+.ch-ctx-emoji button {
+  width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer;
+  font-size: 26px; line-height: 40px; transition: transform 0.18s var(--m-spring, ease);
+  animation: ch-ctx-emo 0.38s var(--m-spring, ease) both; animation-delay: calc(var(--i) * 22ms + 40ms);
+}
+.ch-ctx-emoji button:hover, .ch-ctx-emoji button:focus-visible { transform: scale(1.22); outline: none; }
+.ch-ctx-emoji button:active { transform: scale(0.9); }
+.ch-ctx-emoji button.on { background: var(--i-fill); }
+@keyframes ch-ctx-emo { from { transform: scale(0.3); opacity: 0; } }
+
+/* the lifted copy of the message; the real one is hidden underneath */
+.ch-ctx-bubble { display: flex; pointer-events: none; max-height: 42vh; overflow: hidden; border-radius: 18px; }
+.ch-ctx-stack.me .ch-ctx-bubble { justify-content: flex-end; }
+.ch-ctx-bubble .ch-msg { max-width: 100%; margin: 0; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.22); }
+.ch-msg.lifted { visibility: hidden; }
+
+/* action list */
+.ch-ctx-acts {
+  min-width: 220px; border-radius: 14px; overflow: hidden; background: var(--i-glass-solid);
+  box-shadow: 0 10px 32px rgba(0, 0, 0, 0.2);
+}
+html[data-theme='dark'] .ch-ctx-acts { background: rgba(44, 44, 46, 0.96); box-shadow: 0 10px 32px rgba(0, 0, 0, 0.55); }
+.ch-ctx-act {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px; width: 100%;
+  padding: 12px 16px; border: 0; background: none; color: var(--i-label); cursor: pointer;
+  font: 400 17px/1.2 var(--i-font, inherit); text-align: left;
+}
+.ch-ctx-act + .ch-ctx-act { border-top: 0.5px solid var(--i-sep); }
+.ch-ctx-act:hover, .ch-ctx-act:focus-visible { background: var(--i-fill); outline: none; }
+.ch-ctx-act:active { background: var(--i-fill2, var(--i-fill)); }
+.ch-ctx-act.danger { color: var(--i-red); }
+
 html[data-theme] .ch-msg.unsent:not(#_) {
   background: transparent; color: var(--i-label2, #8e8e93); box-shadow: none;
   border: 1px solid var(--i-sep, rgba(60, 60, 67, 0.29)); font-style: italic; font-size: 14px;
 }
 .ch-msg:not(.unsent) { -webkit-touch-callout: none; }
-@media (hover: none), (pointer: coarse) { .ch-msg:not(.unsent) { user-select: none; -webkit-user-select: none; } }
+
+/* phones: no ☺ buttons beside every bubble, long-press opens the menu; no blur (keeps it smooth) */
+@media (hover: none), (pointer: coarse) {
+  .ch-msg:not(.unsent) { user-select: none; -webkit-user-select: none; }
+  html[data-theme] .ch-rbtn { display: none; }
+  .ch-ctx { -webkit-backdrop-filter: none; backdrop-filter: none; background: rgba(0, 0, 0, 0.42); }
+  html[data-theme='dark'] .ch-ctx { background: rgba(0, 0, 0, 0.62); }
+}
+/* desktop: the ☺ button shows when you point at a message */
+@media (hover: hover) and (pointer: fine) {
+  html[data-theme] .ch-rbtn { opacity: 0; transition: opacity 0.15s; }
+  html[data-theme] .ch-line:hover .ch-rbtn, html[data-theme] .ch-rbtn:focus-visible { opacity: 0.85; }
+}
+
+/* ---------- chat: shared post, as a neat link preview card ---------- */
+html[data-theme] .ch-msg.share-only:not(#_) { background: transparent; padding: 0; box-shadow: none; }
+html[data-theme] .ch-msg.share-only small { color: var(--i-label2); padding: 3px 6px 0; }
+html[data-theme] .ch-msg.share-only:not(.me) small { text-align: left; }
+html[data-theme] .ch-share {
+  width: 250px; border-radius: 16px; background: var(--i-card); color: var(--i-label);
+  border: 0.5px solid var(--i-sep); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+}
+html[data-theme='dark'] .ch-share { background: #2c2c2e; border-color: rgba(255, 255, 255, 0.08); }
+.ch-msg:not(.share-only) .ch-share { margin: 4px 4px 2px; width: calc(100% - 8px); max-width: 250px; }
+html[data-theme] .ch-share-pic img { aspect-ratio: 16 / 10; max-height: 156px; background: var(--i-fill); }
+html[data-theme] .ch-share-pic i { width: 38px; height: 38px; font-size: 14px; background: rgba(0, 0, 0, 0.45); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+html[data-theme] .ch-share-body { gap: 1px; padding: 8px 12px 10px; }
+html[data-theme] .ch-share-body b { font-size: 15px; font-weight: 600; }
+html[data-theme] .ch-share-user { font-size: 13px; color: var(--i-label2); opacity: 1; }
+html[data-theme] .ch-share-text { font-size: 14px; -webkit-line-clamp: 2; margin-top: 2px; }
+html[data-theme] .ch-share:active { transform: scale(0.98); transition: transform 0.1s; }
+html[data-theme] .ch-share.gone { padding: 10px 14px; font-size: 14px; font-style: italic; color: var(--i-label2); cursor: default; }
+.ch-wrap:has(.ch-msg.lifted) .ch-reacts { visibility: hidden; }

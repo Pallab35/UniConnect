@@ -2,9 +2,10 @@ import { useState, useEffect, useRef, Fragment } from 'react';
 import { api } from '../../utils/api';
 import { getSocket, useSocket } from './socket';
 import { Face } from './Chat';
-import { EMOJIS, prepare, sizeText, ChatImg, FileCard, SharedPost } from './Attach';
+import { prepare, sizeText, ChatImg, FileCard, SharedPost } from './Attach';
 import { activeText } from '../../utils/live';
 import { PHOTO_ACCEPT } from '../../utils/media';
+import { MsgMenu } from './MsgMenu';
 import './chat2.css';
 
 // one tick = sent, two grey ticks = delivered, two blue ticks = seen
@@ -35,7 +36,7 @@ export function Thread({ c, open, me, back, close }) {
   const [typing, setTyping] = useState(false);
   const [err, setErr] = useState('');
   const [pending, setPending] = useState(null); // photo or file waiting to be sent
-  const [pick, setPick] = useState(null); // message whose emoji picker is open
+  const [pick, setPick] = useState(null); // { id, rect }: message whose menu is open
   const [busy, setBusy] = useState(false);
   const stop = useRef(null);
   const hide = useRef(null);
@@ -109,7 +110,6 @@ export function Thread({ c, open, me, back, close }) {
   };
 
   const react = (m, emoji) => {
-    setPick(null);
     api(`/chat/${c._id}/messages/${m._id}/react`, 'POST', { emoji }).catch((x) => setErr(x.message));
   };
 
@@ -122,12 +122,29 @@ export function Thread({ c, open, me, back, close }) {
 
   // long-press a bubble (phones) or right-click it (desktop) to open its menu
   const hold = useRef(null);
+  const held = useRef(false); // the press became a long-press: don't also treat it as a tap
+  const openMenu = (m, el) => {
+    held.current = true;
+    if (navigator.vibrate) navigator.vibrate(8); // a light tap, like iOS
+    setPick({ id: m._id, rect: el.getBoundingClientRect() });
+  };
   const menuFor = (m) => (m.unsent ? {} : {
-    onContextMenu: (e) => { e.preventDefault(); setPick(m._id); },
-    onTouchStart: () => { clearTimeout(hold.current); hold.current = setTimeout(() => setPick(m._id), 450); },
+    onContextMenu: (e) => { e.preventDefault(); openMenu(m, e.currentTarget); },
+    onTouchStart: (e) => { const el = e.currentTarget; held.current = false; clearTimeout(hold.current); hold.current = setTimeout(() => openMenu(m, el), 420); },
     onTouchMove: () => clearTimeout(hold.current),
-    onTouchEnd: () => clearTimeout(hold.current),
+    onTouchEnd: (e) => { clearTimeout(hold.current); if (held.current) e.preventDefault(); },
   });
+  const time = (m) => new Date(m.createdAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  const bubbleClass = (m, mine) => 'ch-msg' + (mine ? ' me' : '') + (m.hasFile || m.share ? ' media' : '') + (m.share && !m.hasFile && !m.text ? ' share-only' : '');
+  const content = (m, mine) => (
+    <>
+      {m.share && <SharedPost s={m.share} close={close} />}
+      {m.hasFile && (m.file.type.startsWith('image/') ? <ChatImg conn={c._id} m={m} /> : <FileCard conn={c._id} m={m} />)}
+      {m.text && <span className="ch-cap">{m.text}</span>}
+      <small>{time(m)}{mine && <Ticks m={m} />}</small>
+    </>
+  );
+  const picked = pick && msgs.find((m) => m._id === pick.id && !m.unsent);
 
   const send = async (e) => {
     e.preventDefault();
@@ -186,25 +203,12 @@ export function Thread({ c, open, me, back, close }) {
                   <span className="ch-cap">{mine ? 'You unsent a message' : `${c.user.name.split(' ')[0]} unsent a message`}</span>
                 </div>
                 ) : (
-                <div className={'ch-msg' + (mine ? ' me' : '') + (m.hasFile || m.share ? ' media' : '')} {...menuFor(m)}>
-                  {m.share && <SharedPost s={m.share} close={close} />}
-                  {m.hasFile && (m.file.type.startsWith('image/') ? <ChatImg conn={c._id} m={m} /> : <FileCard conn={c._id} m={m} />)}
-                  {m.text && <span className="ch-cap">{m.text}</span>}
-                  <small>
-                    {new Date(m.createdAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
-                    {mine && <Ticks m={m} />}
-                  </small>
+                <div className={bubbleClass(m, mine) + (pick?.id === m._id ? ' lifted' : '')} {...menuFor(m)}>
+                  {content(m, mine)}
                 </div>
                 )}
-                {!m.unsent && <button type="button" className="ch-rbtn" aria-label="Message options" title="React or unsend" onClick={(e) => { e.stopPropagation(); setPick(pick === m._id ? null : m._id); }}>{'☺'}</button>}
+                {!m.unsent && <button type="button" className="ch-rbtn" aria-label="Message options" title="React or unsend" onClick={(e) => { e.stopPropagation(); const b = e.currentTarget.parentElement.querySelector('.ch-msg'); if (b) openMenu(m, b); }}>{'☺'}</button>}
               </div>
-              {pick === m._id && (
-                <div className="ch-picker" onClick={(e) => e.stopPropagation()}>
-                  {EMOJIS.map((em) => <button key={em} type="button" onClick={() => react(m, em)}>{em}</button>)}
-                  {m.text && !m.call && <button type="button" className="ch-copy" onClick={() => { setPick(null); navigator.clipboard?.writeText(m.text).catch(() => {}); }}>Copy</button>}
-                  {mine && !m.call && <button type="button" className="ch-unsend" onClick={() => unsend(m)}>Unsend</button>}
-                </div>
-              )}
               {!m.unsent && Object.keys(groups).length > 0 && (
                 <div className="ch-reacts">
                   {Object.entries(groups).map(([em, by]) => (
@@ -221,6 +225,22 @@ export function Thread({ c, open, me, back, close }) {
         {lastMine && <div className="ch-status">{lastMine.read ? 'Seen' : lastMine.delivered ? 'Delivered' : 'Sent'}</div>}
         {typing && <div className="ch-msg ch-dots" role="status" aria-label={`${c.user.name} is typing`}><i /><i /><i /></div>}
       </div>
+      {picked && (() => {
+        const mine = picked.from === me._id;
+        return (
+          <MsgMenu
+            key={picked._id}
+            rect={pick.rect}
+            mine={mine}
+            bubble={<div className={bubbleClass(picked, mine)}>{content(picked, mine)}</div>}
+            mineEmoji={(picked.reactions || []).find((r) => r.by === me._id)?.emoji}
+            onReact={(em) => react(picked, em)}
+            onCopy={picked.text && !picked.call ? () => navigator.clipboard?.writeText(picked.text).catch(() => {}) : null}
+            onUnsend={mine && !picked.call ? () => unsend(picked) : null}
+            onClose={() => setPick(null)}
+          />
+        );
+      })()}
       {err && <p className="ch-err">{err}</p>}
       {pending && (
         <div className="ch-pending">

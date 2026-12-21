@@ -29,6 +29,9 @@ export function SharePost({ post, onClose }) {
   const term = q.trim().toLowerCase();
   const list = (chats || []).filter((c) => !term || c.user.name.toLowerCase().includes(term) || c.user.username.toLowerCase().includes(term));
 
+  const X = <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>;
+  const sentCount = Object.values(sent).filter((v) => v === 'sent').length;
+
   return (
     <dialog
       ref={box}
@@ -37,25 +40,52 @@ export function SharePost({ post, onClose }) {
       onClose={onClose}
       onClick={(e) => e.target === box.current && box.current.close()}
     >
-      <button className="lf-close" onClick={() => box.current.close()}>Close</button>
-      <h3>Send in a message</h3>
-      <input placeholder="Search people" aria-label="Search people" value={q} onChange={(e) => setQ(e.target.value)} />
-      <input placeholder="Add a message (optional)" aria-label="Add a message" maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} />
+      <span className="sp-grab" aria-hidden="true" />
+      <div className="sp-head">
+        <span className="sp-side" />
+        <h3>Send to</h3>
+        <span className="sp-side">
+          {sentCount > 0 ? (
+            <button type="button" className="sp-done" onClick={() => box.current.close()}>Done</button>
+          ) : (
+            <button type="button" className="sp-x" aria-label="Close" title="Close" onClick={() => box.current.close()}>{X}</button>
+          )}
+        </span>
+      </div>
+      <div className="sp-fields">
+        <label className="sp-search">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM21 21l-5-5" /></svg>
+          <input placeholder="Search" aria-label="Search people" value={q} onChange={(e) => setQ(e.target.value)} />
+        </label>
+        <input className="sp-note" placeholder="Add a message (optional)" aria-label="Add a message" maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} />
+      </div>
       <div className="sp-list">
-        {chats === null && <p className="mute">Loading…</p>}
-        {chats && chats.length === 0 && <p className="mute">Connect with someone in Messages first, then you can send them posts.</p>}
-        {chats && chats.length > 0 && list.length === 0 && <p className="mute">No one matches “{q}”.</p>}
+        {chats === null && <p className="sp-empty">Loading…</p>}
+        {chats && chats.length === 0 && <p className="sp-empty">Connect with someone in Messages first, then you can send them posts.</p>}
+        {chats && chats.length > 0 && list.length === 0 && <p className="sp-empty">No one matches “{q}”.</p>}
         {list.map((c) => {
-          const s = sent[c._id];
+          const st = sent[c._id];
+          const failed = st && st !== 'sending' && st !== 'sent';
           return (
             <div key={c._id} className="sp-row">
-              <Avatar user={c.user} size={40} />
-              <span className="ptext">
+              <Avatar user={c.user} size={44} />
+              <span className="sp-who">
                 <b>{c.user.name}</b>
-                <span className="mute">{s && s !== 'sending' && s !== 'sent' ? <span className="err">{s}</span> : '@' + c.user.username}</span>
+                {failed ? <span className="err">{st}</span> : <span className="mute">@{c.user.username}</span>}
               </span>
-              <button className={s === 'sent' ? '' : 'primary'} disabled={s === 'sending' || s === 'sent'} onClick={() => send(c)} aria-label={`Send to ${c.user.name}`}>
-                {s === 'sent' ? 'Sent' : s === 'sending' ? 'Sending…' : 'Send'}
+              <button
+                type="button"
+                className={'sp-send' + (st === 'sent' ? ' sent' : '')}
+                disabled={st === 'sending' || st === 'sent'}
+                onClick={() => send(c)}
+                aria-label={`Send to ${c.user.name}`}
+              >
+                {st === 'sent' ? (
+                  <>
+                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5" /></svg>
+                    Sent
+                  </>
+                ) : st === 'sending' ? 'Sending…' : failed ? 'Retry' : 'Send'}
               </button>
             </div>
           );

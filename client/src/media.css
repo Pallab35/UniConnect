@@ -31,11 +31,43 @@
 .mp-note { margin: 6px 0 0; font-size: 12.5px; color: var(--mute); }
 .act.send { margin-left: auto; }
 
-.sp-dialog { width: min(440px, 94vw); }
-.sp-dialog h3 { margin: 0 0 10px; }
-.sp-dialog input { width: 100%; margin-bottom: 8px; }
-.sp-list { display: flex; flex-direction: column; gap: 4px; max-height: 50vh; overflow-y: auto; margin-top: 4px; }
-.sp-row { display: flex; align-items: center; gap: 10px; padding: 6px 2px; }
-.sp-row .ptext { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.sp-row .ptext b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.sp-row button { flex: none; min-width: 74px; }
+/* "Send in a message": an iOS share sheet */
+html[data-theme] dialog.sp-dialog { width: min(420px, calc(100vw - 24px)); max-height: min(640px, 86vh); padding: 0; overflow: hidden; display: none; }
+html[data-theme] dialog.sp-dialog[open] { display: flex; flex-direction: column; }
+html[data-theme] dialog.sp-dialog::before { content: none; } /* it has its own grabber */
+.sp-grab { flex: none; display: block; width: 36px; height: 5px; margin: 8px auto 0; border-radius: 3px; background: var(--i-fill2, rgba(120, 120, 128, 0.3)); }
+.sp-head { flex: none; display: grid; grid-template-columns: 64px 1fr 64px; align-items: center; padding: 6px 16px 10px; }
+.sp-head h3 { margin: 0; text-align: center; font-size: 17px; font-weight: 600; }
+.sp-side { display: flex; justify-content: flex-end; }
+.sp-x { width: 30px; height: 30px; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center; color: var(--mute); background: var(--i-fill, var(--soft)); cursor: pointer; }
+.sp-x:hover { background: var(--i-fill2, var(--soft)); color: var(--ink); }
+html[data-theme] .sp-done { padding: 4px 2px; border: 0; background: none; box-shadow: none; color: var(--i-blue, var(--brand)); font-size: 16px; font-weight: 600; cursor: pointer; }
+.sp-fields { flex: none; display: flex; flex-direction: column; gap: 8px; padding: 0 16px 10px; }
+html[data-theme] .sp-search input:not(#_):focus-visible { box-shadow: none; }
+.sp-search:focus-within { box-shadow: 0 0 0 2px var(--i-blue, var(--brand)); }
+.sp-search { display: flex; align-items: center; gap: 6px; padding: 0 10px; border-radius: 10px; background: var(--i-fill, var(--soft)); color: var(--mute); }
+html[data-theme] .sp-search input:not(#_) { flex: 1; min-width: 0; height: 36px; padding: 0; border: 0; background: none; box-shadow: none; outline: none; font-size: 15px; }
+html[data-theme] .sp-dialog .sp-note:not(#_) { width: 100%; height: 40px; padding: 0 12px; border-radius: 10px; font-size: 15px; margin: 0; }
+.sp-list { flex: 1; min-height: 0; overflow-y: auto; padding: 2px 0 14px; overscroll-behavior: contain;
+  /* rows fade out at the bottom edge so it is clear the list scrolls */
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 28px), transparent); }
+.sp-row { position: relative; display: flex; align-items: center; gap: 12px; padding: 8px 16px; }
+.sp-row + .sp-row::before { content: ''; position: absolute; top: 0; left: 72px; right: 0; border-top: 0.5px solid var(--i-sep, var(--line)); } /* iOS inset separator */
+.sp-who { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.sp-who b { font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sp-who span { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html[data-theme] .sp-send { flex: none; min-width: 76px; height: 32px; padding: 0 14px; border: 0; border-radius: 99px; display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+  font-size: 14px; font-weight: 600; color: #fff; background: var(--i-blue, var(--brand)); box-shadow: none; cursor: pointer; transition: background-color 0.2s, color 0.2s, transform 0.12s; }
+html[data-theme] .sp-send:active { transform: scale(0.95); }
+html[data-theme] .sp-send:disabled { opacity: 1; cursor: default; }
+html[data-theme] .sp-send.sent { color: var(--i-label2, var(--mute)); background: var(--i-fill, var(--soft)); }
+.sp-empty { margin: 8px 16px; color: var(--mute); font-size: 14px; }
+/* the same frosted glass as on phones, on every screen size */
+html[data-theme] dialog.sp-dialog {
+  border-radius: 34px;
+  background-color: color-mix(in srgb, var(--i-card, var(--card)) 86%, transparent);
+  -webkit-backdrop-filter: blur(30px) saturate(180%); backdrop-filter: blur(30px) saturate(180%);
+}
+@media (prefers-reduced-transparency: reduce) {
+  html[data-theme] dialog.sp-dialog { background-color: var(--i-card, var(--card)); -webkit-backdrop-filter: none; backdrop-filter: none; }
+}

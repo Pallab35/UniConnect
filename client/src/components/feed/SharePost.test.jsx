@@ -53,6 +53,14 @@ describe('Send a post in a message', () => {
     expect(await screen.findByText(/Connect with someone in Messages first/)).toBeInTheDocument();
   });
 
+  test('after sending, the × becomes Done', async () => {
+    mockApi((path) => (path === '/chat' ? { body: chats } : { body: { _id: 'm1' } }));
+    render(<SharePost post={post} onClose={() => {}} />);
+    expect(screen.getByRole('button', { name: 'Close' })).toBeInTheDocument();
+    await userEvent.click(await screen.findByRole('button', { name: 'Send to Rafi Ahmed' }));
+    expect(await screen.findByRole('button', { name: 'Done' })).toBeInTheDocument();
+  });
+
   test('Close closes it', async () => {
     mockApi(() => ({ body: [] }));
     const onClose = vi.fn();

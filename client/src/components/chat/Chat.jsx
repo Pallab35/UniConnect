@@ -21,7 +21,7 @@ export const Face = ({ user, online, size = 44 }) => {
 
 const preview = (m) =>
   (m.call ? (m.call.video ? '\u{1F3A5} ' : '\u{1F4DE} ') + m.text : '') ||
-  m.text || (m.hasFile ? (m.file.type.startsWith('image/') ? '\u{1F4F7} Photo' : '\u{1F4CE} ' + m.file.name) : '');
+  m.text || (m.share ? '\u{1F517} Shared a post' : '') || (m.hasFile ? (m.file.type.startsWith('image/') ? '\u{1F4F7} Photo' : '\u{1F4CE} ' + m.file.name) : '');
 
 export function Chat({ me, open, close }) {
   const [chats, load] = useChats();
@@ -67,7 +67,7 @@ export function Chat({ me, open, close }) {
     <>
       <div className="ch-head">
         <b>Messages</b>
-        {close && <button className="ch-x" aria-label="Close messages" title="Close" onClick={close}>{'\u00d7'}</button>}
+        {close && <button className="ch-x" aria-label="Close messages" title="Close" onClick={close}><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg></button>}
       </div>
       <div className="ch-body">
         {!chats && <p className="ch-empty">Loading...</p>}

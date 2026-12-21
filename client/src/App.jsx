@@ -151,6 +151,13 @@ export default function App() {
     return () => navigator.serviceWorker?.removeEventListener('message', fromWorker);
   }, [me]);
 
+  // a post shared in Messages was tapped: open it, and "Back" returns to where you were
+  useEffect(() => {
+    const h = (e) => setView((v) => ({ t: 'post', id: e.detail, from: v.t === 'post' ? v.from : v }));
+    window.addEventListener('post:open', h);
+    return () => window.removeEventListener('post:open', h);
+  }, []);
+
   useEffect(() => {
     if (!me) return undefined;
     const idle = window.requestIdleCallback || ((f) => setTimeout(f, 1500));
@@ -238,7 +245,7 @@ export default function App() {
                 />
               )}
           {view.t === 'post' && (
-            <SinglePost key={view.id} id={view.id} me={me} open={open} back={() => setView({ t: 'notes' })} />
+            <SinglePost key={view.id} id={view.id} me={me} open={open} from={view.from && view.from.t} back={() => setView(view.from || { t: 'notes' })} />
           )}
               {view.t === 'chat' && (
                 <div className="ch-panel ch-page">

@@ -82,9 +82,9 @@ describe('Users API', () => {
       expect((await request(app).patch('/api/users/me').set(auth).send({ avatar: null })).body.hasAvatar).toBe(false);
     });
 
-    test('rejects a file that is not a JPEG, PNG or WebP photo (400)', async () => {
+    test('rejects a file that is not a JPEG, PNG, WebP, GIF or AVIF photo (400)', async () => {
       const { auth } = await makeUser();
-      const res = await request(app).patch('/api/users/me').set(auth).send({ avatar: 'data:image/gif;base64,AAAA' });
+      const res = await request(app).patch('/api/users/me').set(auth).send({ avatar: 'data:image/tiff;base64,AAAA' });
       expect(res.status).toBe(400);
     });
   });

@@ -8,14 +8,14 @@ router.get('/', auth, wrap(async (req, res) => {
   const q = { user: req.user._id };
   if (unread === 'true') q.read = false;
   const items = await Notification.find(q).sort({ createdAt: -1 }).limit(Number(limit) || 50).populate('from', 'name username hasAvatar avatarV')
-    .populate('post', 'text hasImage')
+    .populate('post', 'text hasImage hasVideo')
     .populate('item', 'title type')
     .populate('help', 'title course')
     .populate('invite', 'role status')
     .lean();
   // keep the plain ids the client navigates with, plus a short preview to show
   items.forEach((n) => {
-    const snip = n.post?.text || (n.post?.hasImage ? 'Photo post' : '') || n.item?.title || n.help?.title || '';
+    const snip = n.post?.text || (n.post?.hasVideo ? 'Video post' : n.post?.hasImage ? 'Photo post' : '') || n.item?.title || n.help?.title || '';
     n.preview = snip.length > 90 ? snip.slice(0, 90) + '…' : snip;
     if (n.invite) {
       n.inviteRole = n.invite.role;

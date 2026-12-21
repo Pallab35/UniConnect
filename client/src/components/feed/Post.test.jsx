@@ -83,4 +83,28 @@ describe('Feed post', () => {
     show({ p: { ...post, flagged: true } });
     expect(screen.getByText(/Under review by a moderator/)).toBeInTheDocument();
   });
+
+  test('a video post plays in place with its preview picture', () => {
+    show({ p: { ...post, hasVideo: true, videoW: 1920, videoH: 1080 } });
+    const v = screen.getByLabelText('Post video');
+    expect(v.tagName).toBe('VIDEO');
+    expect(v.getAttribute('src')).toBe('/api/posts/p1/video');
+    expect(v.getAttribute('poster')).toBe('/api/posts/p1/poster');
+    expect(v).toHaveAttribute('playsinline');
+    expect(v.style.aspectRatio).toBe('1920 / 1080');
+  });
+
+  test('a repost of a video shows the original video', () => {
+    const original = { ...post, _id: 'p0', hasVideo: true };
+    show({ p: { ...post, text: '', repostOf: original } });
+    expect(screen.getByLabelText('Post video').getAttribute('src')).toBe('/api/posts/p0/video');
+  });
+
+  test('"Send in a message" opens the list of chats', async () => {
+    mockApi(() => ({ body: [] }));
+    show();
+    await userEvent.click(screen.getByRole('button', { name: 'Send in a message' }));
+    expect(screen.getByRole('dialog', { name: 'Send post in a message' })).toBeInTheDocument();
+  });
 });
+

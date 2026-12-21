@@ -5,6 +5,7 @@ const { auth, wrap, clean, role } = require('../middleware/auth');
 const { PUB, pic, notify } = require('../utils/helpers');
 const { screen } = require('../utils/screen');
 const { getStatus, MATCH_AT } = require('../utils/ai');
+const { remove: removeVideo } = require('../utils/video');
 
 // Moderator queue: reported posts plus anything the AI check held back.
 const AUTHOR = 'name username hasAvatar avatarV';
@@ -16,7 +17,7 @@ const IN_QUEUE = () => ({ $or: [{ 'reports.0': { $exists: true } }, { flagged: t
 router.get('/mod/reports', ...staff, wrap(async (req, res) => {
   const [posts, comments] = await Promise.all([
     Post.find(IN_QUEUE()).populate('author', AUTHOR)
-      .populate({ path: 'repostOf', select: 'text hasImage author', populate: { path: 'author', select: AUTHOR } })
+      .populate({ path: 'repostOf', select: 'text hasImage hasVideo author', populate: { path: 'author', select: AUTHOR } })
       .sort('-updatedAt').limit(100),
     Comment.find(IN_QUEUE()).populate('author', AUTHOR).sort('-updatedAt').limit(100)
   ]);
@@ -109,8 +110,9 @@ router.post('/admin/comments/:id/hide', auth, role('admin'), wrap(async (req, re
 }));
 
 router.delete('/admin/posts/:id', auth, role('admin'), wrap(async (req, res) => {
-  const p = await Post.findByIdAndDelete(req.params.id);
+  const p = await Post.findByIdAndDelete(req.params.id).select('+video');
   if (!p) return res.sendStatus(404);
+  if (p.video) await removeVideo(p.video);
   await Comment.deleteMany({ post: p._id });
   await Notification.deleteMany({ post: p._id });
   res.json({ ok: true });

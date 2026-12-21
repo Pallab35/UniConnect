@@ -34,7 +34,7 @@ describe('Posts API', () => {
 
     test('rejects a photo in the wrong format (400)', async () => {
       const { auth } = await makeUser();
-      expect((await post(auth, { text: 'hi', image: 'data:image/gif;base64,AAAA' })).status).toBe(400);
+      expect((await post(auth, { text: 'hi', image: 'data:image/bmp;base64,AAAA' })).status).toBe(400);
     });
 
     test('needs a login (401)', async () => {

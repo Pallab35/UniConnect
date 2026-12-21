@@ -2,8 +2,9 @@ import { useState, useEffect, useRef, Fragment } from 'react';
 import { api } from '../../utils/api';
 import { getSocket, useSocket } from './socket';
 import { Face } from './Chat';
-import { EMOJIS, prepare, sizeText, ChatImg, FileCard } from './Attach';
+import { EMOJIS, prepare, sizeText, ChatImg, FileCard, SharedPost } from './Attach';
 import { activeText } from '../../utils/live';
+import { PHOTO_ACCEPT } from '../../utils/media';
 import './chat2.css';
 
 // one tick = sent, two grey ticks = delivered, two blue ticks = seen
@@ -115,7 +116,7 @@ export function Thread({ c, open, me, back, close }) {
   return (
     <>
       <div className="ch-head ch-thead">
-        <button className="ch-back" aria-label="Back to chats" title="Back to chats" onClick={back}>{'\u2190'}</button>
+        <button className="ch-back" aria-label="Back to chats" title="Back to chats" onClick={back}><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M19 12H5M11 5l-7 7 7 7" /></svg></button>
         <Face user={c.user} online={c.online} size={38} />
         <button className="ch-title ch-grow" onClick={() => open(c.user.username)}>
           <b>{c.user.name}</b>
@@ -123,7 +124,7 @@ export function Thread({ c, open, me, back, close }) {
         </button>
         <button className="ch-callbtn" aria-label={`Voice call ${c.user.name}`} title="Voice call" onClick={() => call(false)}><CallIcon d={PHONE} /></button>
         <button className="ch-callbtn" aria-label={`Video call ${c.user.name}`} title="Video call" onClick={() => call(true)}><CallIcon d={CAMERA} /></button>
-        {close && <button className="ch-x" aria-label="Close messages" onClick={close}>{'\u00d7'}</button>}
+        {close && <button className="ch-x" aria-label="Close messages" onClick={close}><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg></button>}
       </div>
       <div className="ch-msgs" onClick={() => setPick(null)}>
         {msgs.length === 0 && <p className="ch-empty">Say hello to {c.user.name.split(' ')[0]}!</p>}
@@ -145,7 +146,8 @@ export function Thread({ c, open, me, back, close }) {
                     </span>
                   </button>
                 ) : (
-                <div className={'ch-msg' + (mine ? ' me' : '') + (m.hasFile ? ' media' : '')}>
+                <div className={'ch-msg' + (mine ? ' me' : '') + (m.hasFile || m.share ? ' media' : '')}>
+                  {m.share && <SharedPost s={m.share} close={close} />}
                   {m.hasFile && (m.file.type.startsWith('image/') ? <ChatImg conn={c._id} m={m} /> : <FileCard conn={c._id} m={m} />)}
                   {m.text && <span className="ch-cap">{m.text}</span>}
                   <small>
@@ -189,7 +191,7 @@ export function Thread({ c, open, me, back, close }) {
       <div className="ch-tools">
         <label className="ch-tool">
           {'\u{1F5BC}'} Photo
-          <input className="ch-hide" type="file" accept="image/*" onChange={choose} />
+          <input className="ch-hide" type="file" accept={PHOTO_ACCEPT} onChange={choose} />
         </label>
         <label className="ch-tool">
           {'\u{1F4CE}'} File

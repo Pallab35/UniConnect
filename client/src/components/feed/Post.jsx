@@ -6,6 +6,27 @@ import { api } from "../../utils/api";
 import { ago } from "../../utils/format";
 import { useLive } from "../../utils/live";
 import { useExit } from "../../utils/exit";
+import { SharePost } from "./SharePost";
+
+const SEND = "M22 2L11 13M22 2l-7 20-4-9-9-4z";
+
+// A post's video: plays in place, streams in pieces, starts with its first frame as a picture.
+export function PostVideo({ post }) {
+  const ratio = post.videoW && post.videoH ? `${post.videoW} / ${post.videoH}` : undefined;
+  return (
+    <video
+      className="pimg pvid"
+      controls
+      playsInline
+      preload="metadata"
+      poster={`/api/posts/${post._id}/poster`}
+      src={`/api/posts/${post._id}/video`}
+      style={ratio && { aspectRatio: ratio }}
+      aria-label="Post video"
+      onClick={(e) => e.stopPropagation()}
+    />
+  );
+}
 
 export function Post({ p, me, open, onDelete, showComments = false }) {
   const [likes, setLikes] = useState(p.likes.length);
@@ -111,6 +132,7 @@ export function Post({ p, me, open, onDelete, showComments = false }) {
               src={`/api/posts/${original._id}/image`}
             />
           )}
+          {original.hasVideo && <PostVideo post={original} />}
         </div>
       ) : (
         <>
@@ -125,6 +147,7 @@ export function Post({ p, me, open, onDelete, showComments = false }) {
               src={`/api/posts/${p._id}/image`}
             />
           )}
+          {p.hasVideo && <PostVideo post={p} />}
         </>
       )}
     </>
@@ -133,6 +156,7 @@ export function Post({ p, me, open, onDelete, showComments = false }) {
   // Comments open in a modal like Lost & Found, except on the single-post page.
   const modal = useRef(null);
   const [pop, setPop] = useState(false);
+  const [sharing, setSharing] = useState(false);
   useEffect(() => {
     if (pop && modal.current && !modal.current.open) modal.current.showModal();
   }, [pop]);
@@ -213,9 +237,13 @@ export function Post({ p, me, open, onDelete, showComments = false }) {
           <Ic d={ICON_PATHS.repost} size={18} />
           <span className="cnt">{reposts}</span>
         </button>
+        <button className="act send" onClick={() => setSharing(true)} aria-label="Send in a message" title="Send in a message">
+          <Ic d={SEND} size={18} />
+        </button>
         {reported && <span className="mute grow-left">Reported</span>}
         {gone && <span className="err grow-left">{gone}</span>}
       </div>
+      {sharing && <SharePost post={p} onClose={() => setSharing(false)} />}
       {pop && (
         <dialog
           ref={modal}

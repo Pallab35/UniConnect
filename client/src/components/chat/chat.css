@@ -97,3 +97,10 @@
 .ch-swhen { font-size: 10px; line-height: 1; color: var(--mute); white-space: nowrap; }
 .ch-story.is-on .ch-swhen { color: #22a04b; font-weight: 700; }
 .ch-story:not(.is-on) .ch-av { opacity: 0.85; }
+
+/* close (×) button: a drawn cross, centred, the same size as the back button */
+.ch-x { flex: none; width: 34px; height: 34px; padding: 0; display: grid; place-items: center; }
+.ch-x svg { display: block; }
+/* back (←) button: a drawn arrow, centred */
+.ch-back { width: 34px; height: 34px; padding: 0; display: grid; place-items: center; }
+.ch-back svg { display: block; }

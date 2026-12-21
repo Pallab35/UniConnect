@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { shrink } from '../../utils/api';
+import { kindOf, preparePhoto, toDataUrl } from '../../utils/media';
 
 export const EMOJIS = ['\u{1F44D}', '\u2764\uFE0F', '\u{1F602}', '\u{1F62E}', '\u{1F622}', '\u{1F64F}'];
 export const MAX_FILE = 1024 * 1024;
@@ -22,11 +22,14 @@ const readData = (file) =>
     r.readAsDataURL(file);
   });
 
-// Photos are shrunk first; other files must be 1 MB or less.
+// Photos keep their full size and are compressed to 500 KB or less (any format, HEIC too);
+// other files must be 1 MB or less.
+const EXT = { 'image/webp': '.webp', 'image/jpeg': '.jpg', 'image/png': '.png', 'image/gif': '.gif', 'image/avif': '.avif' };
 export async function prepare(file) {
-  if (file.type.startsWith('image/')) {
-    const data = await shrink(file, 1200, 1200, false);
-    return { name: file.name.replace(/\.\w+$/, '') + '.jpg', data, image: true, size: Math.round(data.length * 0.75) };
+  if (kindOf(file) === 'image') {
+    const r = await preparePhoto(file, undefined, { still: true });
+    const name = r.kept ? file.name : file.name.replace(/\.\w+$/, '') + (EXT[r.type] || '.jpg');
+    return { name, data: await toDataUrl(r.blob), image: true, size: r.blob.size };
   }
   if (file.size > MAX_FILE) throw new Error('Files can be up to 1 MB');
   return { name: file.name, data: await readData(file), image: false, size: file.size };
@@ -81,6 +84,31 @@ export function FileCard({ conn, m }) {
       <span className="ch-ficon">{'\u{1F4C4}'}</span>
       <span className="ch-fname"><b>{m.file.name}</b><span>{err || sizeText(m.file.size)}</span></span>
       <span aria-hidden="true">{'\u2193'}</span>
+    </button>
+  );
+}
+
+// A post someone shared from the feed. Tapping it opens the post (App.jsx listens for "post:open").
+export function SharedPost({ s, close }) {
+  const [pic, setPic] = useState(s.hasImage || s.hasVideo);
+  const openPost = () => {
+    window.dispatchEvent(new CustomEvent('post:open', { detail: s.post }));
+    if (close) close(); // the chat pop-up closes so the post can be seen
+  };
+  return (
+    <button type="button" className="ch-share" onClick={openPost} aria-label={`Open post by ${s.name}`}>
+      {pic && (
+        <span className="ch-share-pic">
+          <img alt="" loading="lazy" src={`/api/posts/${s.post}/${s.hasVideo ? 'poster' : 'image'}`} onError={() => setPic(false)} />
+          {s.hasVideo && <i aria-hidden="true">{'\u25B6'}</i>}
+        </span>
+      )}
+      <span className="ch-share-body">
+        <b>{s.name}</b>
+        <span className="ch-share-user">@{s.username}</span>
+        <span className="ch-share-text">{s.text || (s.hasVideo ? 'Video post' : s.hasImage ? 'Photo post' : 'Post')}</span>
+        <span className="ch-share-go">Open post</span>
+      </span>
     </button>
   );
 }

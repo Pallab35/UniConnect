@@ -1,15 +1,19 @@
-const pic = (s) => {
-  const m = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(s || '');
+// A photo sent as a data URL. The app converts every other format (HEIC, TIFF, BMP...) to one of
+// these before upload. max: post photos are compressed to 500 KB by the app (see client/src/utils/media.js).
+const PHOTO_MAX = 500 * 1024;
+const pic = (s, max = 1.5 * 1024 * 1024) => {
+  const m = /^data:(image\/(?:jpeg|png|webp|gif|avif));base64,([A-Za-z0-9+/=]+)$/.exec(s || '');
   if (!m) return null;
   const buf = Buffer.from(m[2], 'base64');
-  return buf.length > 1.5 * 1024 * 1024 ? null : { buf, type: m[1] };
+  return buf.length > max ? null : { buf, type: m[1] };
 };
 
 const rxEsc = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 const PUB = 'name username hasAvatar avatarV';
 
-const PHOTO_ERR = 'Photo must be a JPEG, PNG or WebP under 1.5 MB';
+const PHOTO_ERR = 'Photo must be a JPEG, PNG, WebP, GIF or AVIF under 1.5 MB';
+const POST_PHOTO_ERR = 'Post photos must be a JPEG, PNG, WebP, GIF or AVIF of 500 KB or less';
 
 // Photos are stored in MongoDB. A link with ?v= (avatars, covers) changes whenever the photo
 // changes, and post photos never change, so browsers may keep those for a year without asking again.
@@ -44,7 +48,7 @@ const notify = async (user, from, type, post, extra) => {
 
 const pop = (q) => q.populate('author', 'name username hasAvatar avatarV').populate({
   path: 'repostOf',
-  select: 'text hasImage imageType author createdAt topics flagged', // never the photo bytes: the app loads /api/posts/:id/image
+  select: 'text hasImage imageType hasVideo videoW videoH videoDur author createdAt topics flagged', // never the photo or video bytes: the app loads /api/posts/:id/image and /video
   populate: { path: 'author', select: 'name username hasAvatar avatarV' }
 });
 
@@ -54,4 +58,4 @@ const shownTo = (meId) => ({ $or: [{ flagged: { $ne: true } }, { author: meId, r
 // Drops reposts whose original post was hidden or removed.
 const noHiddenOriginals = (posts) => posts.filter((p) => !(p.repostOf && typeof p.repostOf === 'object' && p.repostOf.flagged));
 
-module.exports = { shownTo, noHiddenOriginals, pic, rxEsc, PUB, PHOTO_ERR, sendPic, notify, pop };
+module.exports = { shownTo, noHiddenOriginals, pic, PHOTO_MAX, rxEsc, PUB, PHOTO_ERR, POST_PHOTO_ERR, sendPic, notify, pop };

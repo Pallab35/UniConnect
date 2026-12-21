@@ -7,6 +7,7 @@ const since = (d) => (ago(d) === 'now' ? 'just now' : ago(d) + ' ago');
 import { SkPosts, SkRows } from '../ui/Skeleton';
 import { Avatar } from '../ui/Avatar';
 import { Ic, ICON_PATHS } from '../ui/Icon';
+import { PostVideo } from '../feed/Post';
 
 const BAD = ['spam', 'inappropriate'];
 // AI matched: Gemini (or the rule check) thinks it is spam/inappropriate with 50%+ confidence.
@@ -128,6 +129,7 @@ function QueueItem({ it, open, decide, recheck }) {
       {it.kind === 'post' && it.hasImage && (
         <img className="pimg md-img" alt="Post photo" loading="lazy" src={`/api/posts/${it._id}/image`} />
       )}
+      {it.kind === 'post' && it.hasVideo && <PostVideo post={it} />}
       {it.repostOf && typeof it.repostOf === 'object' && (
         <div className="md-repost">
           <span className="mute">Shared a post by {it.repostOf.author ? it.repostOf.author.name : 'a deleted user'}</span>
@@ -135,9 +137,10 @@ function QueueItem({ it, open, decide, recheck }) {
           {it.repostOf.hasImage && (
             <img className="pimg md-img" alt="Shared post photo" loading="lazy" src={`/api/posts/${it.repostOf._id}/image`} />
           )}
+          {it.repostOf.hasVideo && <PostVideo post={it.repostOf} />}
         </div>
       )}
-      {!it.text && !it.hasImage && !it.repostOf && <p className="md-text mute">(no text)</p>}
+      {!it.text && !it.hasImage && !it.hasVideo && !it.repostOf && <p className="md-text mute">(no text)</p>}
       <AiResult it={it} />
       <div className="md-foot">
         {n > 0 && <span className="mute">{n} user report{n === 1 ? '' : 's'}</span>}

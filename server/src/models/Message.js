@@ -11,6 +11,11 @@ const schema = new Schema({
   reactions: [{ _id: false, by: { type: Schema.Types.ObjectId, ref: 'User' }, emoji: String }],
   delivered: { type: Boolean, default: false },
   read: { type: Boolean, default: false },
+  // a post shared from the feed: a small copy for the card, the post opens when tapped
+  share: {
+    type: new Schema({ post: { type: Schema.Types.ObjectId, ref: 'Post' }, name: String, username: String, text: String, hasImage: Boolean, hasVideo: Boolean }, { _id: false }),
+    default: undefined,
+  },
   call: { type: { video: Boolean, secs: Number, missed: Boolean }, default: undefined }, // a call log line in the chat
 }, { timestamps: true });
 

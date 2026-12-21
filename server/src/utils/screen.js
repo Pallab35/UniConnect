@@ -13,6 +13,10 @@ async function screen(Model, doc, withTopics) {
     if (isPost && doc.hasImage) {
       const d = doc.image && doc.image.length ? doc : await Model.findById(doc._id).select('+image imageType');
       if (d && d.image) image = { buf: d.image, type: d.imageType };
+    } else if (isPost && doc.hasVideo) {
+      // videos: the AI looks at the preview picture (first frame)
+      const d = doc.poster && doc.poster.length ? doc : await Model.findById(doc._id).select('+poster posterType');
+      if (d && d.poster && d.poster.length) image = { buf: d.poster, type: d.posterType || 'image/jpeg' };
     }
     const ai = await analyze(doc.text, image);
     const a = ai || ruleCheck(doc.text) || { verdict: 'ok', confidence: 0, reason: '', topics: [] };

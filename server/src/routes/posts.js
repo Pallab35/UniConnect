@@ -2,7 +2,8 @@ const express = require('express');
 const router = express.Router();
 const { Post, Comment } = require('../models');
 const { auth, wrap, clean } = require('../middleware/auth');
-const { pic, PUB, PHOTO_ERR, notify, pop, sendPic, shownTo, noHiddenOriginals } = require('../utils/helpers');
+const { pic, PHOTO_MAX, POST_PHOTO_ERR, PUB, notify, pop, sendPic, shownTo, noHiddenOriginals } = require('../utils/helpers');
+const video = require('../utils/video');
 const { screen } = require('../utils/screen');
 const { rank } = require('../utils/rank');
 
@@ -49,12 +50,49 @@ router.get('/feed', auth, wrap(async (req, res) => {
   res.json(out);
 }));
 
+// Step 1 of a video post: the app uploads the (already compressed) video file itself, as raw bytes
+// with Content-Type video/mp4 or video/webm, and gets back an id. Step 2 is POST / with video.id.
+const rawVideo = express.raw({ type: () => true, limit: video.VIDEO_MAX + 1024 });
+router.post('/videos', auth, (req, res, next) => rawVideo(req, res, (e) => {
+  if (!e) return next();
+  if (e.type === 'entity.too.large') return res.status(413).json({ error: 'Videos can be up to 7 MB' });
+  next(e);
+}), wrap(async (req, res) => {
+  const type = String(req.headers['content-type'] || '').split(';')[0].trim().toLowerCase();
+  const buf = req.body;
+  if (!video.VIDEO_TYPES.includes(type) || !video.looksLike(buf, type)) return res.status(400).json({ error: video.VIDEO_ERR });
+  if (buf.length > video.VIDEO_MAX) return res.status(413).json({ error: 'Videos can be up to 7 MB' });
+  await video.sweep(req.user._id);
+  const id = await video.save(buf, type, req.user._id);
+  res.json({ id, size: buf.length });
+}));
+
+const num = (v, max) => Math.min(max, Math.max(0, Number(v) || 0));
+
 router.post('/', auth, wrap(async (req, res) => {
   const text = (req.body.text || '').trim();
-  const img = req.body.image ? pic(req.body.image) : null;
-  if (req.body.image && !img) return res.status(400).json({ error: PHOTO_ERR });
-  if (!text && !img) return res.status(400).json({ error: 'Write something or add a photo' });
-  const p = await Post.create({ author: req.user._id, text, ...(img && { image: img.buf, imageType: img.type, hasImage: true }) });
+  const img = req.body.image ? pic(req.body.image, PHOTO_MAX) : null;
+  if (req.body.image && !img) return res.status(400).json({ error: POST_PHOTO_ERR });
+  const v = req.body.video;
+  if (v && img) return res.status(400).json({ error: 'A post can have a photo or a video, not both' });
+  let vid = null;
+  let poster = null;
+  if (v) {
+    poster = v.poster ? pic(v.poster, PHOTO_MAX) : null;
+    if (v.poster && !poster) return res.status(400).json({ error: 'The video preview picture could not be read' });
+    vid = await video.claim(v.id, req.user._id);
+    if (!vid) return res.status(400).json({ error: 'That video upload was not found. Please add the video again.' });
+  }
+  if (!text && !img && !vid) return res.status(400).json({ error: 'Write something or add a photo or video' });
+  const p = await Post.create({
+    author: req.user._id, text,
+    ...(img && { image: img.buf, imageType: img.type, hasImage: true }),
+    ...(vid && {
+      video: vid._id, hasVideo: true, videoType: vid.metadata.type,
+      videoW: num(v.width, 10000), videoH: num(v.height, 10000), videoDur: num(v.duration, 24 * 3600),
+      ...(poster && { poster: poster.buf, posterType: poster.type }),
+    }),
+  });
   screen(Post, p, true);
   res.json(await withCounts(await pop(Post.findById(p._id))));
 }));
@@ -70,12 +108,19 @@ router.get('/:id', auth, wrap(async (req, res) => {
 }));
 
 router.get('/:id/image', sendPic(Post, 'image', 'imageType', true)); // a post's photo never changes
+router.get('/:id/poster', sendPic(Post, 'poster', 'posterType', true));
+router.get('/:id/video', wrap(async (req, res) => {
+  if (!video.oid(req.params.id)) return res.sendStatus(404);
+  const p = await Post.findById(req.params.id).select('+video').lean();
+  if (!p || !p.video) return res.sendStatus(404);
+  return video.stream(req, res, p.video);
+}));
 
 router.delete('/:id', auth, wrap(async (req, res) => {
-  const p = await Post.findById(req.params.id);
+  const p = await Post.findById(req.params.id).select('+video');
   if (!p) return res.sendStatus(404);
   if (String(p.author) !== String(req.user._id) && req.user.role === 'student') return res.status(403).json({ error: 'Not allowed' });
-  await Promise.all([p.deleteOne(), Comment.deleteMany({ post: p._id })]);
+  await Promise.all([p.deleteOne(), Comment.deleteMany({ post: p._id }), p.video && video.remove(p.video)]);
   res.json({ ok: true });
 }));
 

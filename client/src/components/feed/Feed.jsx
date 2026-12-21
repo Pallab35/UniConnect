@@ -4,17 +4,19 @@ import { Ic, ICON_PATHS } from "../ui/Icon";
 import { Post } from "./Post";
 import { SkPosts, SkRows } from "../ui/Skeleton";
 import { SearchBar } from "../search/SearchBar";
-import { api, early, shrink } from "../../utils/api";
+import { api, early, uploadVideo } from "../../utils/api";
+import { kindOf, preparePhoto, toDataUrl, sizeText, PHOTO_ACCEPT, VIDEO_ACCEPT } from "../../utils/media";
 import { useLive } from "../../utils/live";
 
 const PHOTO = "M4 8h3l2-3h6l2 3h3v11H4zM12 16.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z";
+const VIDEO = "M3 6h12v12H3zM15 10l6-3.5v11L15 14";
 const TEAM = "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8";
 
 const TABS = [
   ["you", "For you"],
   ["following", "Following"],
   ["popular", "Popular"],
-  ["photos", "Photos"]
+  ["photos", "Media"]
 ];
 
 const PAGE = 10; // posts drawn per step
@@ -23,10 +25,21 @@ const MONTH = (d) => new Date(d).toLocaleString(undefined, { month: "short" }).t
 const daysTo = (d) => Math.max(0, Math.round((new Date(d).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / 864e5));
 const hot = (p) => (p.likes?.length || 0) + 2 * (p.repostCount || 0) + (p.commentCount || 0);
 
+// "1920×1080 · 1:05 · 24.3 MB → 6.8 MB" under the preview
+const clock = (s) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`;
+export const mediaInfo = (m) =>
+  [
+    m.width && m.height ? `${m.width}×${m.height}` : "",
+    m.kind === "video" && m.duration ? clock(m.duration) : "",
+    m.before && m.before !== m.blob.size ? `${sizeText(m.before)} → ${sizeText(m.blob.size)}` : sizeText(m.blob.size)
+  ].filter(Boolean).join(" · ");
+
 export function Feed({ me, open, go }) {
   const [posts, setPosts] = useState(null); // null = loading, false = failed
   const [txt, setTxt] = useState("");
-  const [img, setImg] = useState(null);
+  const [media, setMedia] = useState(null); // the photo or video ready to post
+  const [work, setWork] = useState(null); // { text, pct } while a file is converted or uploaded
+  const job = useRef(0);
   const [err, setErr] = useState("");
   const [tab, setTab] = useState("you");
   const [stats, setStats] = useState(null);
@@ -63,30 +76,70 @@ export function Feed({ me, open, go }) {
     api("/help").then((d) => setHelp((d.items || []).filter((r) => !r.accepted).slice(0, 3))).catch(() => setHelp([]));
   }, [me.username]);
 
+  // a fresh preview link for each picked file, freed when it is replaced or removed
+  useEffect(() => () => media && URL.revokeObjectURL(media.url), [media]);
+  const clearMedia = () => {
+    job.current++; // a file still being converted is dropped
+    setMedia(null);
+    setWork(null);
+  };
+
+  // Any photo or video: converted and compressed in the browser first (see utils/media.js)
   const pick = async (e) => {
     const f = e.target.files[0];
     e.target.value = "";
     if (!f) return;
+    const k = kindOf(f);
+    if (!k) return setErr("That file is not a photo or a video");
+    const mine = ++job.current;
+    const live = () => mine === job.current;
+    setMedia(null);
+    setErr("");
     try {
-      setImg(await shrink(f, 1000, 1000, false));
-      setErr("");
+      let r = null;
+      let kind = k;
+      if (k === "image") {
+        setWork({ text: "Getting the photo ready…" });
+        r = await preparePhoto(f, (t) => live() && setWork({ text: t }));
+        if (r.toVideo) kind = "video"; // a big moving GIF is posted as a short video so it keeps moving
+      }
+      if (kind === "video") {
+        setWork({ text: "Reading the video…", pct: 0 });
+        const { prepareVideo } = await import("../../utils/videoWork");
+        r = await prepareVideo(f, (pct, text) => live() && setWork({ text, pct }));
+      }
+      if (live()) setMedia({ ...r, kind, url: URL.createObjectURL(r.blob) });
     } catch (x) {
-      setErr(x.message);
+      if (live()) setErr(x.message || "That file could not be opened");
+    } finally {
+      if (live()) setWork(null);
     }
   };
 
   const share = async () => {
-    if (!txt.trim() && !img) return;
+    if (work || (!txt.trim() && !media)) return;
     try {
-      const p = await api("/posts", "POST", { text: txt, image: img });
+      const body = { text: txt };
+      if (media && media.kind === "image") body.image = await toDataUrl(media.blob);
+      if (media && media.kind === "video") {
+        setWork({ text: "Uploading the video…", pct: 0 });
+        const up = await uploadVideo(media.blob, (pct) => setWork({ text: "Uploading the video…", pct }));
+        body.video = {
+          id: up.id, width: media.width, height: media.height, duration: media.duration,
+          ...(media.poster && { poster: await toDataUrl(media.poster) })
+        };
+      }
+      const p = await api("/posts", "POST", body);
       setPosts((list) => [p, ...(list || [])]);
       setTxt("");
-      setImg(null);
+      setMedia(null);
       setErr("");
       setTab("you");
       setStats((s) => s && { ...s, posts: s.posts + 1 });
     } catch (x) {
       setErr(x.message);
+    } finally {
+      setWork(null);
     }
   };
 
@@ -102,14 +155,15 @@ export function Feed({ me, open, go }) {
 
   const mineOrFollowed = (p) => p.author._id === me._id || (me.following || []).some((id) => String(id) === String(p.author._id)) || followed[p.author._id];
   const list = (posts || []).filter((p) =>
-    tab === "following" ? mineOrFollowed(p) : tab === "photos" ? p.hasImage || p.repostOf?.hasImage : true
+    tab === "following" ? mineOrFollowed(p) : tab === "photos" ? p.hasImage || p.hasVideo || p.repostOf?.hasImage || p.repostOf?.hasVideo : true
   );
   const shown = tab === "popular" ? [...list].sort((a, b) => hot(b) - hot(a)) : list;
   const drawn = shown.slice(0, upTo);
   const next = events && events[0];
 
   const quick = [
-    ["Photo", PHOTO, null],
+    ["Photo", PHOTO, null, PHOTO_ACCEPT],
+    ["Video", VIDEO, null, VIDEO_ACCEPT],
     ["Event", ICON_PATHS.cal, "events"],
     ["Lost & Found", ICON_PATHS.lost, "lost"],
     ["Ask for help", ICON_PATHS.help, "help"]
@@ -163,22 +217,35 @@ export function Feed({ me, open, go }) {
               onChange={(e) => setTxt(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && share()}
             />
-            {(txt.trim() || img) && (
-              <button className="primary" onClick={share}>
+            {(txt.trim() || media) && (
+              <button className="primary" onClick={share} disabled={!!work}>
                 Post
               </button>
             )}
           </div>
-          {img && (
+          {media && (
             <div className="thumb">
-              <img src={img} alt="Selected photo" />
-              <button className="link" onClick={() => setImg(null)}>
-                Remove photo
+              {media.kind === "image" ? (
+                <img src={media.url} alt="Selected photo" />
+              ) : (
+                <video src={media.url} controls playsInline muted aria-label="Selected video" />
+              )}
+              <span className="mute media-size">{mediaInfo(media)}</span>
+              {media.note && <span className="mute media-size">{media.note}</span>}
+              <button className="link" onClick={clearMedia}>
+                Remove {media.kind === "image" ? "photo" : "video"}
               </button>
             </div>
           )}
+          {work && (
+            <div className="media-work" role="status">
+              <span>{work.text}{work.pct != null && ` ${Math.round(work.pct * 100)}%`}</span>
+              {work.pct != null && <progress max="1" value={work.pct} aria-label={work.text} />}
+              <button className="link" onClick={clearMedia}>Cancel</button>
+            </div>
+          )}
           <div className="hf-quick">
-            {quick.map(([t, d, to]) =>
+            {quick.map(([t, d, to, accept]) =>
               to ? (
                 <button key={t} className="hf-chip" onClick={() => go(to)}>
                   <Ic d={d} size={16} />
@@ -188,7 +255,7 @@ export function Feed({ me, open, go }) {
                 <label key={t} className="hf-chip">
                   <Ic d={d} size={16} />
                   {t}
-                  <input className="sr" type="file" accept="image/*" aria-label="Add photo" onChange={pick} />
+                  <input className="sr" type="file" accept={accept} aria-label={"Add " + t.toLowerCase()} onChange={pick} disabled={!!work} />
                 </label>
               )
             )}
@@ -213,7 +280,7 @@ export function Feed({ me, open, go }) {
         {posts === false && <p className="err">Could not load the feed.</p>}
         {posts && shown.length === 0 && (
           <div className="card hf-empty">
-            <b>{tab === "following" ? "No posts from people you follow yet" : tab === "photos" ? "No photo posts yet" : "Nothing here yet"}</b>
+            <b>{tab === "following" ? "No posts from people you follow yet" : tab === "photos" ? "No photo or video posts yet" : "Nothing here yet"}</b>
             <span className="mute">Share the first post or follow someone from People you may know.</span>
           </div>
         )}

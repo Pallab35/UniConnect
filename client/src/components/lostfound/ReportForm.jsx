@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { api, shrink } from '../../utils/api';
+import { api } from '../../utils/api';
+import { preparePhoto, toDataUrl, PHOTO_ACCEPT } from '../../utils/media';
 
 export const CATEGORIES = ['ID card', 'Wallet', 'Phone', 'Keys', 'Bag', 'Other'];
 
@@ -15,7 +16,9 @@ export function ReportForm({ onDone }) {
     e.target.value = '';
     if (!file) return;
     try {
-      setImg(await shrink(file, 1000, 1000, false));
+      // full size, compressed to 500 KB or less; any photo format (HEIC too)
+      const r = await preparePhoto(file, undefined, { still: true });
+      setImg(await toDataUrl(r.blob));
       setErr('');
     } catch (x) {
       setErr(x.message);
@@ -54,7 +57,7 @@ export function ReportForm({ onDone }) {
       <label>Location<input maxLength={80} placeholder="Library, Block C" value={f.location} onChange={set('location')} /></label>
       <label>Date and time<input type="datetime-local" value={f.date} onChange={set('date')} /></label>
       <label>Description<textarea rows={3} maxLength={500} placeholder="Colour, brand, marks" value={f.description} onChange={set('description')} /></label>
-      <label>Photo (cover any ID or card numbers)<input type="file" accept="image/*" onChange={pick} /></label>
+      <label>Photo (cover any ID or card numbers)<input type="file" accept={PHOTO_ACCEPT} onChange={pick} /></label>
       {img && <img className="coverprev" alt="Selected item" src={img} />}
       {err && <p className="err">{err}</p>}
       <button className="primary" disabled={busy}>{busy ? 'Posting…' : 'Post report'}</button>

@@ -12,6 +12,25 @@ export const api = async (path, method = 'GET', body) => {
   return d;
 };
 
+// Uploads a ready (already compressed) video file as it is, not as JSON. Returns { id, size }.
+// onProgress(0..1) follows the upload, which can take a while on a slow connection.
+export const uploadVideo = (blob, onProgress = () => {}) =>
+  new Promise((ok, no) => {
+    const x = new XMLHttpRequest();
+    x.open('POST', '/api/posts/videos');
+    x.setRequestHeader('Content-Type', blob.type || 'video/mp4');
+    x.setRequestHeader('Authorization', 'Bearer ' + (localStorage.token || ''));
+    x.upload.onprogress = (e) => e.lengthComputable && onProgress(e.loaded / e.total);
+    x.onload = () => {
+      let d = {};
+      try { d = JSON.parse(x.responseText); } catch { /* not JSON */ }
+      if (x.status >= 200 && x.status < 300) ok(d);
+      else no(new Error(d.error || 'The video could not be uploaded'));
+    };
+    x.onerror = () => no(new Error('The video could not be uploaded. Check your connection and try again.'));
+    x.send(blob);
+  });
+
 // index.html starts the first requests (/me and the home feed) while the app's code is still
 // downloading. early(path) uses that answer if it is still fresh, otherwise it asks again.
 export const early = (path) => {

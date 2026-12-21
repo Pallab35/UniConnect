@@ -23,7 +23,9 @@ const app = express();
 app.disable("x-powered-by");
 // gzip/brotli every text response (pages, scripts, styles, JSON): about 4 times fewer bytes to download.
 // Photos are already compressed, so they are sent as they are.
-app.use(compression({ threshold: 1024 }));
+// The video converter (a 31 MB .wasm file, see client/src/utils/ffmpegWork.js) is sent as it is:
+// squeezing it on every download would keep the small free server busy for many seconds.
+app.use(compression({ threshold: 1024, filter: (req, res) => !/\.wasm$/.test(req.path) && compression.filter(req, res) }));
 app.use(cors({ origin: true, credentials: true }));
 // tiny, no database: for an uptime monitor that keeps the free server awake (see README)
 app.get("/api/health", (req, res) => res.set("Cache-Control", "no-store").json({ ok: true }));

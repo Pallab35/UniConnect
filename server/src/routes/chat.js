@@ -1,7 +1,7 @@
 const router = require('express').Router();
 const Connection = require('../models/Connection');
 const Message = require('../models/Message');
-const { User } = require('../models');
+const { User, Post } = require('../models');
 const { auth, wrap } = require('../middleware/auth');
 const { PUB } = require('../utils/helpers');
 const { emit, isOnline, isActive } = require('../socket');
@@ -10,7 +10,7 @@ const push = require('../utils/push');
 router.use(auth);
 
 const FILE_MAX = 1024 * 1024;
-const IMAGES = ['image/jpeg', 'image/png', 'image/webp'];
+const IMAGES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif'];
 const FILE_TYPES = [...IMAGES, 'application/pdf', 'text/plain', 'text/csv', 'application/zip', 'application/msword',
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'application/vnd.ms-excel',
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'application/vnd.ms-powerpoint',
@@ -90,16 +90,25 @@ router.post('/:id/messages', accepted(async (req, res, c) => {
     if (buf.length > FILE_MAX) return res.status(400).json({ error: 'Files can be up to 1 MB' });
     file = { buf, type: m[1], name: String(req.body.file.name || 'file').slice(0, 120) };
   }
-  if (!text && !file) return res.status(400).json({ error: 'Write a message or add a file' });
+  // sharing a post: anyone who can see the post can send it (a repost shares the original)
+  let share = null;
+  if (req.body.post) {
+    let p = /^[a-f0-9]{24}$/i.test(String(req.body.post)) && await Post.findById(req.body.post).populate('author', 'name username');
+    if (p && p.repostOf) p = await Post.findById(p.repostOf).populate('author', 'name username');
+    if (!p || !p.author || p.flagged) return res.status(400).json({ error: 'That post is no longer available' });
+    share = { post: p._id, name: p.author.name, username: p.author.username, text: String(p.text || '').slice(0, 200), hasImage: !!p.hasImage, hasVideo: !!p.hasVideo };
+  }
+  if (!text && !file && !share) return res.status(400).json({ error: 'Write a message or add a file' });
   const to = other(c, req.user._id);
   const msg = await Message.create({
     conn: c._id, from: req.user._id, text, delivered: isOnline(to),
     ...(file && { hasFile: true, file: { name: file.name, type: file.type, size: file.buf.length }, data: file.buf }),
+    ...(share && { share }),
   });
   const out = pub(msg);
   [c.from, c.to].forEach((u) => emit(u, 'message', out));
   if (!isActive(to)) {
-    const body = text || (file ? (IMAGES.includes(file.type) ? 'Sent a photo' : `Sent a file: ${file.name}`) : '');
+    const body = text || (share ? `Shared a post by ${share.name}` : file ? (IMAGES.includes(file.type) ? 'Sent a photo' : `Sent a file: ${file.name}`) : '');
     push.send(to, { kind: 'chat', title: req.user.name, body: body.slice(0, 140), url: `/?chat=${c._id}`, tag: `chat-${c._id}` }).catch(() => {});
   }
   res.json(out);

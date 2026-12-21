@@ -8,6 +8,15 @@ const schema = new Schema({
   image: { type: Buffer, select: false },
   imageType: { type: String, default: '' },
   hasImage: { type: Boolean, default: false },
+  // a video is kept in GridFS (utils/video.js); a post has a photo or a video, not both
+  video: { type: Schema.Types.ObjectId, select: false },
+  hasVideo: { type: Boolean, default: false },
+  videoType: { type: String, default: '' },
+  videoW: { type: Number, default: 0 },
+  videoH: { type: Number, default: 0 },
+  videoDur: { type: Number, default: 0 }, // seconds
+  poster: { type: Buffer, select: false }, // first frame, shown before the video plays
+  posterType: { type: String, default: '' },
   likes: [id('User')],
   reports: [{ by: id('User'), reason: String }],
   flagged: { type: Boolean, default: false },

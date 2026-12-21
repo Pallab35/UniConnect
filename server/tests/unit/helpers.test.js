@@ -10,7 +10,7 @@ describe('Helpers: photos, search and hidden posts', () => {
     });
 
     test('rejects other file types', () => {
-      expect(pic('data:image/gif;base64,AAAA')).toBeNull();
+      expect(pic('data:image/bmp;base64,AAAA')).toBeNull();
       expect(pic('data:text/html;base64,AAAA')).toBeNull();
     });
 

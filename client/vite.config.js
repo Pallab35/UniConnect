@@ -6,8 +6,13 @@ const nodeStorageOff = major > 22 || (major === 22 && minor >= 4) ? ['--no-exper
 export default defineConfig({
   plugins: [react()],
   server: { proxy: { '/api': 'http://localhost:5000' } },
+  // ffmpeg starts its own worker file; pre-bundling would break the link to it
+  optimizeDeps: { exclude: ['@ffmpeg/ffmpeg', '@ffmpeg/util'] },
+  worker: { format: 'es' },
   build: {
     target: 'es2020',
+    // the photo and video converters are big, but only downloaded the first time someone needs them
+    chunkSizeWarningLimit: 4000,
     rollupOptions: {
       output: {
         // React and Socket.IO rarely change: keeping them in their own files means an app update
